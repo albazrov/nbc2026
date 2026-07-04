@@ -304,14 +304,17 @@ def generate_schedule_for_all(wb, ws_data, max_cols):
 
 def generate_schedule_for_all(wb, ws_data, max_cols):
     """Создает и заполняет финальный шахматный отчет 'СПИСОК ДЛЯ ВСЕХ'."""
+    # 1. Подготовка и очистка целевого листа
     if OUT_SHEET_NAME in [s.name for s in wb.sheets]:
         ws_dest = wb.sheets[OUT_SHEET_NAME]
         ws_dest.clear()
     else:
         ws_dest = wb.sheets.add(name=OUT_SHEET_NAME, after=wb.sheets[wb.sheets.count-1])
         
+    # 2. Запись статических заголовков ФИО
     ws_dest.range('A1').value = ["Фамилия", "Имя", "Отчество", "Телефон"]
     
+    # 3. Генерация календарной сетки на листе
     for d in range(DAYS_TO_SHOW):
         col_date = 5 + d * 2
         current_date = DATE_START + timedelta(days=d)
@@ -325,16 +328,27 @@ def generate_schedule_for_all(wb, ws_data, max_cols):
         date_merge_rng.api.HorizontalAlignment = -4108  
         date_merge_rng.api.VerticalAlignment = -4108    
         
+    # 4. Считываем первые 3 строки шапки листа Данные разом в память
     data_top = ws_data.range((1, COL_INDEX_START), (3, max_cols)).value
     col_info = {}
     
-    for idx in range(max_cols - COL_INDEX_START + 1):
+    total_cols_to_process = max_cols - COL_INDEX_START + 1
+    
+    for idx in range(total_cols_to_process):
         p = COL_INDEX_START + idx
-        if max_cols > COL_INDEX_START and isinstance(data_top, list):
-            svc_name = data_top[idx]
-            date_val = data_top[idx]
-            shift_name = data_top[idx]
+        
+        # Извлекаем значения из двумерного массива строк (0 - Служение, 1 - Дата, 2 - Смена)
+        if total_cols_to_process > 1 and isinstance(data_top, list) and isinstance(data_top[0], list):
+            svc_name = data_top[0][idx]
+            date_val = data_top[1][idx]
+            shift_name = data_top[2][idx]
+        elif isinstance(data_top, list) and not isinstance(data_top[0], list):
+            # Если считалась всего одна колонка, xlwings возвращает одномерный список строк
+            svc_name = data_top[0]
+            date_val = data_top[1]
+            shift_name = data_top[2]
         else:
+            # Резервный вариант прямого чтения ячеек, если структура массива неожиданная
             svc_name = ws_data.range((1, p)).value
             date_val = ws_data.range((2, p)).value
             shift_name = ws_data.range((3, p)).value
@@ -345,6 +359,7 @@ def generate_schedule_for_all(wb, ws_data, max_cols):
                 col_info[date_key] = []
             col_info[date_key].append({'col_offset': idx, 'service': svc_name, 'shift': shift_name})
             
+    # 5. Заполнение расписания по участникам через обработку матрицы в памяти
     last_row_src = ws_data.range('A' + str(ws_data.cells.rows.count)).end('up').row
     out_row = 3
     
@@ -360,10 +375,11 @@ def generate_schedule_for_all(wb, ws_data, max_cols):
                 continue
             row_vals = row[COL_INDEX_START-1:]
             if 1 not in row_vals:
-                continue
+                continue  # Пропускаем, если нет выбранных смен
                 
-            out_line = [row, row, row, row]
+            out_line = [row[0], row[1], row[2], row[3]] # Фамилия, Имя, Отчество, Телефон
             
+            # Распределение служений по дням
             for d in range(DAYS_TO_SHOW):
                 cur_date_key = (DATE_START + timedelta(days=d)).strftime("%d.%m.%Y")
                 svc_assigned, shift_assigned = "", ""
@@ -378,8 +394,9 @@ def generate_schedule_for_all(wb, ws_data, max_cols):
                 out_line.extend([svc_assigned, shift_assigned])
             final_output_rows.append(out_line)
             
+        # 6. Сортировка выходных строк в оперативной памяти Mac и пакетная выгрузка
         if final_output_rows:
-            final_output_rows.sort(key=lambda x: (str(x or "").lower(), str(x or "").lower(), str(x or "").lower()))
+            final_output_rows.sort(key=lambda x: (str(x[0] or "").lower(), str(x[1] or "").lower(), str(x[2] or "").lower()))
             ws_dest.range((3, 1)).value = final_output_rows
             out_row += len(final_output_rows)
             
