@@ -83,14 +83,14 @@ def map_registration_columns(ws_reg, ws_data, ws_log, log_row):
     data_headers = ws_data.range((1, COL_INDEX_START), (3, max_cols)).value
     
     for col_idx in range(max_cols - COL_INDEX_START + 1):
-        if max_cols > COL_INDEX_START and isinstance(data_headers, list):
+        if max_cols > COL_INDEX_START and isinstance(data_headers, list) and len(data_headers) > 0 and isinstance(data_headers[0], list):
             val1 = str(data_headers[0][col_idx] or "").strip()
             val2 = str(data_headers[1][col_idx] or "").strip()
             val3 = str(data_headers[2][col_idx] or "").strip()
         else:
-            val1 = str(ws_data.range((1, COL_INDEX_START)).value or "").strip()
-            val2 = str(ws_data.range((2, COL_INDEX_START)).value or "").strip()
-            val3 = str(ws_data.range((3, COL_INDEX_START)).value or "").strip()
+            val1 = str(ws_data.range((1, COL_INDEX_START + col_idx)).value or "").strip()
+            val2 = str(ws_data.range((2, COL_INDEX_START + col_idx)).value or "").strip()
+            val3 = str(ws_data.range((3, COL_INDEX_START + col_idx)).value or "").strip()
         
         col_actual = COL_INDEX_START + col_idx
         if val1 != "":
@@ -113,9 +113,7 @@ def process_duplicates_and_keys(ws_reg, ws_log, key_cols):
     if last_row_reg < 2:
         return last_row_reg
 
-    # Находим максимальный заполненный столбец на листе через used_range
     max_col_reg = ws_reg.used_range.columns.count
-    # Если индексы служебных колонок больше, расширяем диапазон до них
     required_max_col = max(key_cols.values())
     if max_col_reg < required_max_col:
         max_col_reg = required_max_col
@@ -155,14 +153,14 @@ def process_duplicates_and_keys(ws_reg, ws_log, key_cols):
 
 
 def copy_registration_to_data(ws_reg, ws_data, ws_log, key_cols, last_row_reg, reg_cols, max_cols):
-    """Переносит отфильтрованных участников на лист Данные без циклов по ячейкам."""
+    """Переносит отфильтрованных участников на лист Данные плоскими одномерными массивами."""
     last_row_clear = ws_data.range('A' + str(ws_data.cells.rows.count)).end('up').row
     if last_row_clear >= FIRST_ROW_DATASHEET_FOR_RECORDS:
         ws_data.range(f"A{FIRST_ROW_DATASHEET_FOR_RECORDS}:{xw.utils.col_name(max_cols)}{last_row_clear}").clear_contents()
  
-    # Также используем used_range для безопасности индексов
     max_col_reg = ws_reg.used_range.columns.count
-    required_max_col = max(max(key_cols.values()), max([c for c in reg_cols if c is not None] or [0]))
+    valid_reg_cols = [c for c in reg_cols if c is not None and c > 0]
+    required_max_col = max(max(key_cols.values()), max(valid_reg_cols) if valid_reg_cols else 1)
     if max_col_reg < required_max_col:
         max_col_reg = required_max_col
 
@@ -175,11 +173,19 @@ def copy_registration_to_data(ws_reg, ws_data, ws_log, key_cols, last_row_reg, r
     idx_k = key_cols["key"] - 1
     idx_a = key_cols["account"] - 1
 
-    combined_data = []
+    combined_items = []
  
     for i in range(1, last_row_reg):
         row = reg_table[i]
-        if row[idx_a] == 1:
+        
+        # Безопасное приведение типов (учитывает 1.0, "1", 1)
+        account_val = row[idx_a]
+        try:
+            account_int = int(float(account_val)) if account_val is not None else 0
+        except ValueError:
+            account_int = 0
+
+        if account_int == 1:
             personal_info = [
                 row[idx_f] or "",
                 row[idx_n] or "",
@@ -197,110 +203,23 @@ def copy_registration_to_data(ws_reg, ws_data, ws_log, key_cols, last_row_reg, r
                 else:
                     row_statuses.append(0)
                     
-            combined_data.append((personal_info, row_statuses))
+            combined_items.append((personal_info, row_statuses))
             
-    combined_data.sort(key=lambda x: (str(x[0][0]).lower(), str(x[0][1]).lower(), str(x[0][2]).lower()))
+    # Сортировка по ФИО в памяти
+    combined_items.sort(key=lambda x: (str(x[0][0]).lower(), str(x[0][1]).lower(), str(x[0][2]).lower()))
     
     current_data_row = FIRST_ROW_DATASHEET_FOR_RECORDS
-    if combined_data:
-        data_to_paste = [x[0] for x in combined_data]
-        status_matrix = [x[1] for x in combined_data]
+    if combined_items:
+        # Выпрямляем структуру в чистые плоские списки списков перед выводом в xlwings
+        data_to_paste = [item[0] for item in combined_items]
+        status_matrix = [item[1] for item in combined_items]
         
+        # Одновременная пакетная вставка на лист Данные
         ws_data.range((current_data_row, 1)).value = data_to_paste
         ws_data.range((current_data_row, COL_INDEX_START)).value = status_matrix
  
         log_message(ws_log, "Количество строк диапазона копирования", len(data_to_paste))
 
-
-def generate_schedule_for_all(wb, ws_data, max_cols):
-    """Создает и заполняет финальный шахматный отчет 'СПИСОК ДЛЯ ВСЕХ'."""
-    # 1. Подготовка и очистка целевого листа
-    if OUT_SHEET_NAME in [s.name for s in wb.sheets]:
-        ws_dest = wb.sheets[OUT_SHEET_NAME]
-        ws_dest.clear()
-    else:
-        ws_dest = wb.sheets.add(name=OUT_SHEET_NAME, after=wb.sheets[wb.sheets.count-1])
-        
-    # 2. Запись статических заголовков ФИО
-    ws_dest.range('A1').value = ["Фамилия", "Имя", "Отчество", "Телефон"]
-    
-    # 3. Генерация календарной сетки на листе
-    for d in range(DAYS_TO_SHOW):
-        col_date = 5 + d * 2
-        current_date = DATE_START + timedelta(days=d)
-        
-        ws_dest.range((1, col_date)).value = current_date.strftime("%d %B")
-        ws_dest.range((2, col_date)).value = "СЛУЖЕНИЕ"
-        ws_dest.range((2, col_date + 1)).value = "СМЕНА"
-        
-        date_merge_rng = ws_dest.range((1, col_date), (1, col_date + 1))
-        date_merge_rng.merge()
-        date_merge_rng.api.HorizontalAlignment = -4108  
-        date_merge_rng.api.VerticalAlignment = -4108    
-        
-    # 4. Считывание шапки листа Данные в память и построение карты колонок
-    data_top = ws_data.range((1, COL_INDEX_START), (3, max_cols)).value
-    col_info = {}
-    
-    for idx in range(max_cols - COL_INDEX_START + 1):
-        p = COL_INDEX_START + idx
-        if max_cols > COL_INDEX_START and isinstance(data_top, list):
-            svc_name = data_top[0][idx]
-            date_val = data_top[1][idx]
-            shift_name = data_top[2][idx]
-        else:
-            svc_name = ws_data.range((1, p)).value
-            date_val = ws_data.range((2, p)).value
-            shift_name = ws_data.range((3, p)).value
-        
-        if date_val:
-            date_key = date_val.strftime("%d.%m.%Y") if isinstance(date_val, datetime) else str(date_val)
-            if date_key not in col_info:
-                col_info[date_key] = []
-            col_info[date_key].append({'col_offset': idx, 'service': svc_name, 'shift': shift_name})
-            
-    # 5. Заполнение расписания по участникам через обработку матрицы в памяти
-    last_row_src = ws_data.range('A' + str(ws_data.cells.rows.count)).end('up').row
-    out_row = 3
-    
-    if last_row_src >= FIRST_ROW_DATASHEET_FOR_RECORDS:
-        src_matrix = ws_data.range((FIRST_ROW_DATASHEET_FOR_RECORDS, 1), (last_row_src, max_cols)).value
-        if not isinstance(src_matrix, list):
-            src_matrix = [src_matrix]
-            
-        final_output_rows = []
-        
-        for row in src_matrix:
-            if not isinstance(row, list):
-                continue
-            row_vals = row[COL_INDEX_START-1:]
-            if 1 not in row_vals:
-                continue  # Пропускаем, если нет выбранных смен
-                
-            out_line = [row[0], row[1], row[2], row[3]] # Фамилия, Имя, Отчество, Телефон
-            
-            # Распределение служений по дням
-            for d in range(DAYS_TO_SHOW):
-                cur_date_key = (DATE_START + timedelta(days=d)).strftime("%d.%m.%Y")
-                svc_assigned, shift_assigned = "", ""
-                
-                if cur_date_key in col_info:
-                    for item in col_info[cur_date_key]:
-                        if item['col_offset'] < len(row_vals) and row_vals[item['col_offset']] == 1:
-                            svc_assigned = item['service']
-                            shift_assigned = item['shift']
-                            break
-                            
-                out_line.extend([svc_assigned, shift_assigned])
-            final_output_rows.append(out_line)
-            
-        # 6. Сортировка выходных строк в оперативной памяти Mac и пакетная выгрузка
-        if final_output_rows:
-            final_output_rows.sort(key=lambda x: (str(x[0] or "").lower(), str(x[1] or "").lower(), str(x[2] or "").lower()))
-            ws_dest.range((3, 1)).value = final_output_rows
-            out_row += len(final_output_rows)
-            
-    return out_row - 3
 
 def generate_schedule_for_all(wb, ws_data, max_cols):
     """Создает и заполняет финальный шахматный отчет 'СПИСОК ДЛЯ ВСЕХ'."""
@@ -336,19 +255,11 @@ def generate_schedule_for_all(wb, ws_data, max_cols):
     
     for idx in range(total_cols_to_process):
         p = COL_INDEX_START + idx
-        
-        # Извлекаем значения из двумерного массива строк (0 - Служение, 1 - Дата, 2 - Смена)
-        if total_cols_to_process > 1 and isinstance(data_top, list) and isinstance(data_top[0], list):
+        if total_cols_to_process > 1 and isinstance(data_top, list) and len(data_top) > 0 and isinstance(data_top[0], list):
             svc_name = data_top[0][idx]
             date_val = data_top[1][idx]
             shift_name = data_top[2][idx]
-        elif isinstance(data_top, list) and not isinstance(data_top[0], list):
-            # Если считалась всего одна колонка, xlwings возвращает одномерный список строк
-            svc_name = data_top[0]
-            date_val = data_top[1]
-            shift_name = data_top[2]
         else:
-            # Резервный вариант прямого чтения ячеек, если структура массива неожиданная
             svc_name = ws_data.range((1, p)).value
             date_val = ws_data.range((2, p)).value
             shift_name = ws_data.range((3, p)).value
@@ -374,19 +285,25 @@ def generate_schedule_for_all(wb, ws_data, max_cols):
             if not isinstance(row, list):
                 continue
             row_vals = row[COL_INDEX_START-1:]
-            if 1 not in row_vals:
-                continue  # Пропускаем, если нет выбранных смен
-                
-            out_line = [row[0], row[1], row[2], row[3]] # Фамилия, Имя, Отчество, Телефон
             
-            # Распределение служений по дням
+            # Приведение типов для поиска единицы (смены) в строке
+            try:
+                row_vals_int = [int(float(v)) if v is not None else 0 for v in row_vals]
+            except ValueError:
+                row_vals_int = [1 if v == 1 or v == 1.0 or str(v).strip() == "1" else 0 for v in row_vals]
+
+            if 1 not in row_vals_int:
+                continue
+                
+            out_line = [row[0], row[1], row[2], row[3]]
+            
             for d in range(DAYS_TO_SHOW):
                 cur_date_key = (DATE_START + timedelta(days=d)).strftime("%d.%m.%Y")
                 svc_assigned, shift_assigned = "", ""
                 
                 if cur_date_key in col_info:
                     for item in col_info[cur_date_key]:
-                        if item['col_offset'] < len(row_vals) and row_vals[item['col_offset']] == 1:
+                        if item['col_offset'] < len(row_vals_int) and row_vals_int[item['col_offset']] == 1:
                             svc_assigned = item['service']
                             shift_assigned = item['shift']
                             break
@@ -394,14 +311,12 @@ def generate_schedule_for_all(wb, ws_data, max_cols):
                 out_line.extend([svc_assigned, shift_assigned])
             final_output_rows.append(out_line)
             
-        # 6. Сортировка выходных строк в оперативной памяти Mac и пакетная выгрузка
         if final_output_rows:
             final_output_rows.sort(key=lambda x: (str(x[0] or "").lower(), str(x[1] or "").lower(), str(x[2] or "").lower()))
             ws_dest.range((3, 1)).value = final_output_rows
             out_row += len(final_output_rows)
             
     return out_row - 3
-
 
 # --- ДИСПЕТЧЕР (ГЛАВНАЯ ФУНКЦИЯ) ---
 
@@ -442,7 +357,7 @@ def main():
 def apply_changes_only():
     """
     Вызывается по кнопке через ApplyChangesOnlyCall.
-    Обрабатывает только измененные строки для экономии времени.
+    Сюда можно перенести логику частичного обновления данных.
     """
     pass
 
@@ -450,6 +365,6 @@ def apply_changes_only():
 def export_pdf_button():
     """
     Вызывается по кнопке через ExportPDF.
-    Сохраняет готовый график 'СПИСОК ДЛЯ ВСЕХ' в PDF файл на macOS.
+    Сюда можно перенести логику сохранения графика в PDF.
     """
     pass
