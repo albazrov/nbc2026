@@ -133,21 +133,20 @@ def copy_registration_to_data(ws_reg, ws_data, ws_log, key_cols, last_row_reg, r
     last_row_clear = ws_data.range('A' + str(ws_data.cells.rows.count)).end('up').row
     if last_row_clear >= FIRST_ROW_DATASHEET_FOR_RECORDS:
         ws_data.range(f"A{FIRST_ROW_DATASHEET_FOR_RECORDS}:{xw.utils.col_name(max_cols)}{last_row_clear}").clear_contents()
-        
-    data_to_paste = []
-    status_matrix = []
-    
+ 
+    combined_data = []
+ 
     # Сбор данных по активным участникам (Account == 1)
     for i in range(2, last_row_reg + 1):
         if ws_reg.range((i, key_cols["account"])).value == 1:
-            data_to_paste.append([
-                ws_reg.range((i, key_cols["familia"])).value,
-                ws_reg.range((i, key_cols["name"])).value,
-                ws_reg.range((i, key_cols["name2"])).value,
-                ws_reg.range((i, key_cols["phone"])).value,
-                ws_reg.range((i, key_cols["key"])).value,
+            personal_info = [
+                ws_reg.range((i, key_cols["familia"])).value or "",
+                ws_reg.range((i, key_cols["name"])).value or "",
+                ws_reg.range((i, key_cols["name2"])).value or "",
+                ws_reg.range((i, key_cols["phone"])).value or "",
+                ws_reg.range((i, key_cols["key"])).value or "",
                 ws_reg.range((i, key_cols["account"])).value
-            ])
+            ]
             
             row_statuses = []
             for col_num in reg_cols[2:]:
@@ -155,26 +154,27 @@ def copy_registration_to_data(ws_reg, ws_data, ws_log, key_cols, last_row_reg, r
                     row_statuses.append(1)
                 else:
                     row_statuses.append(0)
-            status_matrix.append(row_statuses)
+                    
+            # Объединяем анкету и статусы в один кортеж для точной сортировки
+            combined_data.append((personal_info, row_statuses))
             
+    # Сортировка силами Python по Фамилии (индекс 0), Имени (индекс 1), Отчеству (индекс 2)
+    combined_data.sort(key=lambda x: (str(x[0][0]).lower(), str(x[0][1]).lower(), str(x[0][2]).lower()))
+    
     current_data_row = FIRST_ROW_DATASHEET_FOR_RECORDS
-    if data_to_paste:
-        # Пакетная вставка личных данных и статусов смен
+    if combined_data:
+        # Разделяем обратно на массивы после сортировки
+        data_to_paste = [item[0] for item in combined_data]
+        status_matrix = [item[1] for item in combined_data]
+        
+        # Пакетная вставка в Excel
         ws_data.range((current_data_row, 1)).value = data_to_paste
         ws_data.range((current_data_row, COL_INDEX_START)).value = status_matrix
-        
+ 
         last_row_log = ws_log.range('A' + str(ws_log.cells.rows.count)).end('up').row + 1
         ws_log.range((last_row_log, 1)).value = "Количество строк диапазона копирования"
         ws_log.range((last_row_log, 3)).value = len(data_to_paste)
-        
-        current_data_row += len(data_to_paste)
-        
-    # Сортировка листа Данные по ФИО
-    if current_data_row > FIRST_ROW_DATASHEET_FOR_RECORDS:
-        sort_range = ws_data.range(f"A{FIRST_ROW_DATASHEET_FOR_RECORDS}:{xw.utils.col_name(max_cols)}{current_data_row - 1}")
-        sort_range.api.Sort(Key1=ws_data.range(f"A{FIRST_ROW_DATASHEET_FOR_RECORDS}").api, Order1=1,
-                            Key2=ws_data.range(f"B{FIRST_ROW_DATASHEET_FOR_RECORDS}").api, Order2=1,
-                            Key3=ws_data.range(f"C{FIRST_ROW_DATASHEET_FOR_RECORDS}").api, Order3=1, Header=2)
+
 
 
 def generate_schedule_for_all(wb, ws_data, max_cols):
@@ -266,13 +266,21 @@ def generate_schedule_for_all(wb, ws_data, max_cols):
             out_row += 1
             
     # 6. Итоговая сортировка результатов на листе по ФИО (колонки A, B, C)
+    # 6. Итоговая сортировка результатов на листе по ФИО (колонки A, B, C) через чтение-сортировку массива
     if out_row > 3:
-        final_sort_range = ws_dest.range(f"A3:N{out_row - 1}")
-        final_sort_range.api.Sort(Key1=ws_dest.range("A3").api, Order1=1,
-                                  Key2=ws_dest.range("B3").api, Order2=1,
-                                  Key3=ws_dest.range("C3").api, Order3=1, Header=2)
+        all_results_range = ws_dest.range(f"A3:N{out_row - 1}")
+        results_data = all_results_range.value
+        if isinstance(results_data, list):
+         # Если строка одна, results_data будет одномерным списком, превращаем в двумерный
+            if not isinstance(results_data[0], list):
+                results_data = [results_data]
+            # Сортируем массив по Фамилии(0), Имени(1), Отчеству(2)
+            results_data.sort(key=lambda x: (str(x[0] or "").lower(), str(x[1] or "").lower(), str(x[2] or "").lower()))
+            all_results_range.value = results_data
+
         
     return out_row - 3  # Возвращает количество обработанных участников для MsgBox
+
 # --- ДИСПЕТЧЕР (ГЛАВНАЯ ФУНКЦИЯ) ---
 
 def main():

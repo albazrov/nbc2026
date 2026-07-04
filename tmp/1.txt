@@ -1,1 +1,331 @@
-' ѓлобальные постоЯнные значениЯGlobal colIndex As LongGlobal logRow As Long' массив номеров столбцов листа ђегистрациЯ, в которых отражаютсЯ выбор смен служенийGlobal registrationColumns() As IntegerGlobal ColmnIndexFamilia, ColmnIndexName, ColmnIndexName2, ColmnIndexPhone As LongGlobal ColmnIndexKey, ColmnIndexCheck, ColmnIndexAccount As LongGlobal wsRegistration As WorksheetGlobal wsData As WorksheetGlobal wsLog As WorksheetGlobal Const REGISTRATION_SHEET_NAME As String = "Регистрация"Global Const DATA_SHEET_NAME As String = "Данные"Global Const LOG_SHEET_NAME As String = "Логирование"Global Const COLUMN_FAMILIA  As String = "Фамилия"Global Const COLUMN_NAME  As String = "Имя"Global Const COLUMN_NAME_2  As String = "Отчество"Global Const COLUMN_PHONE  As String = "Номер телефона"Global Const COLUMN_KEY  As String = "ключ строки"Global Const COLUMN_CHECK  As String = "Автопроверка дублей"Global Const COLUMN_ACCOUNT  As String = "Учитывать регистрацию"' номер строки листа „анные длЯ записи даных об участниках и выборе ими смен служений (копирование с листа ђеистрациЯ)Global Const FIRST_ROW_DATASHEET_FOR_RECORDS = 5Function FindColumnWithStrings0(wsName As String, searchTerm1 As String, searchTerm2 As String, searchTerm3 As String) As Integer           Set ws = ThisWorkbook.Sheets(wsName)    Dim firstRow As Range    Set firstRow = ws.Rows(1).Cells        Dim firstEmptyColumn As Long    firstEmptyColumn = firstRow.Find("", SearchOrder:=xlByColumns, SearchDirection:=xlNext).Column - 1        Dim colNumber As Integer    colNumber = 0        Dim cell As Range    For Each cell In firstRow.Cells(1, 1).Resize(1, firstEmptyColumn)        If InStr(cell.Value, searchTerm1) > 0 And _           InStr(cell.Value, searchTerm2) > 0 And _           InStr(cell.Value, searchTerm3) > 0 Then            colNumber = cell.Column            Exit For        End If    Next cell        FindColumnWithStrings0 = colNumberEnd FunctionFunction FindColumnWithStrings(ws As Worksheet, searchTerm1 As String, searchTerm2 As String, searchTerm3 As String) As Integer            ' Џроверить, что ws не Nothing    If ws Is Nothing Then        'MsgBox "Ћбъект Worksheet не задан!", vbExclamation        FindColumnWithStrings = -1        Exit Function    End If        Dim firstRow As Range    Set firstRow = ws.Rows(1).Cells        Dim firstEmptyColumn As Long    firstEmptyColumn = firstRow.Find("", SearchOrder:=xlByColumns, SearchDirection:=xlNext).Column - 1        Dim dataArr As Variant    dataArr = firstRow.Cells(1, 1).Resize(1, firstEmptyColumn).Value        Dim colNumber As Integer    colNumber = -1        For i = 1 To firstEmptyColumn        If InStr(dataArr(1, i), searchTerm1) > 0 And _            InStr(dataArr(1, i), searchTerm2) > 0 And _            InStr(dataArr(1, i), searchTerm3) > 0 Then                colNumber = i                Exit For        End If    Next i        Set firstRow = Nothing    Set dataArr = Nothing        FindColumnWithStrings = colNumberEnd FunctionSub FindRegistrationColumns()    ' функциЯ определеЯет номера столбцов листа ђегистрациЯ, выполнЯЯ поиск по заголовка столбцов используЯ ключевые слова, прописанные в первых трех строках листа „анные    ' начинаЯ с заданного столбца colIndex - передать в функцию номер этого столбца, номер столбца задать глобаной переменной - константой    ' colIndex - задаетсЯ глобально вначале макроса ‘оздание_ключа()    ' Џроверить корректность номера столбца    If colIndex < 1 Or colIndex > wsData.Columns.Count Then        MsgBox "Ќекорректный номер столбца!", vbExclamation        Exit Sub    End If        Dim firstDataRow As Range    Set firstDataRow = wsData.Cells(1, colIndex)    Dim maxColumns As Long    maxColumns = wsData.Cells(1, wsData.Columns.Count).End(xlToLeft).Column    Dim currentColumn As Range        For Each currentColumn In wsData.Range(wsData.Cells(1, colIndex), wsData.Cells(1, maxColumns)).Cells        Dim cell As Range        Set cell = currentColumn        Dim value1 As String        value1 = Trim(wsData.Cells(cell.Row, cell.Column + 0).Value)        Dim value2 As String        value2 = Trim(wsData.Cells(cell.Row + 1, cell.Column + 0).Value)        Dim value3 As String        value3 = Trim(wsData.Cells(cell.Row + 2, cell.Column + 0).Value)        If value1 <> "" Then                     Dim colNumber As Integer            colNumber = FindColumnWithStrings(wsRegistration, value1, value2, value3)                        Dim arrayIndex As Integer            arrayIndex = UBound(registrationColumns) + 1            ReDim Preserve registrationColumns(arrayIndex)                                    If colNumber > 0 Then                wsData.Cells(cell.Row + 3, cell.Column + 0).Value = colNumber                registrationColumns(arrayIndex) = colNumber            Else                wsData.Cells(cell.Row + 3, cell.Column + 0).Value = -1                registrationColumns(arrayIndex) = -1            End If                    End If        'colIndex = colIndex + 1    Next currentColumnEnd SubSub SortData(ws As Worksheet, firstRow As Long, lastRow As Long)    ' ------------------------------------------------------------------    '  Sub SortData(ws As Worksheet, firstRow As Long, lastRow As Long)    '  Sort Сheet ws from firstRow to lastRow by the first three columns    ' ------------------------------------------------------------------        Dim rngSort As Range    ' Создаем диапазон на листе ws    Set rngSort = ws.Range(ws.Cells(firstRow, 1), _                          ws.Cells(lastRow, ws.Columns.Count))        With ws.Sort        .SortFields.Clear        ' 1st column – Фамилия        .SortFields.Add key:=ws.Cells(firstRow, 1), _                        Order:=xlAscending, _                        SortOn:=xlSortOnValues, _                        DataOption:=xlSortNormal        ' 2nd column – Имя        .SortFields.Add key:=ws.Cells(firstRow, 2), _                        Order:=xlAscending, _                        SortOn:=xlSortOnValues, _                        DataOption:=xlSortNormal        ' 3rd column – Отчество        .SortFields.Add key:=ws.Cells(firstRow, 2), _                        Order:=xlAscending, _                        SortOn:=xlSortOnValues, _                        DataOption:=xlSortNormal                                .SetRange rngSort        .Header = xlNo                    ' data starts from firstRow – no header row        .MatchCase = False        .Orientation = xlTopToBottom        .SortMethod = xlPinYin        .Apply    End WithEnd SubSub CopyToData()    ' ‘обирает данные с набор не смежных Ячеек (коллекциЯ) длЯ копированиЯ и вставки на лист „анные - на времЯ отладки вставлЯетсЯ на лист _огирование    ' функциЯ собирает дипазон не соседних Ячеек с номерами столбцов из ранее определенного и заполненного массива    ' ------------------------------------------------------------------    '  Sub CopyToData    '  Copies data from Регистрация to Данные, then sorts by columns 1-3    ' ------------------------------------------------------------------        '----- 1.  Prepare collections & ranges ------------------------------------------------    Dim uniqueKeys As Collection    Dim cellValue As String    Dim rngData As Range ' диапазон Ячеек с данными об участниках    Dim rngDataServ As Range ' диапазон Ячеек с данными об участии в служениЯх    Dim lastRowLog As Long    Dim lastDataRow As Long    lastRowLog = wsLog.Cells(wsLog.Rows.Count, 1).End(xlUp).Row + 1        ' Проверка массива (должен быть предварительно заполнен)    ' запись ошибки в Log лист и выход при пустом массиве    If UBound(registrationColumns) < 0 Then        wsLog.Cells(lastRowLog, 1).Value = "FormRangeAndCopyToLogging:"        wsLog.Cells(lastRowLog, 1).Value = "Њассив пуст. Ќет столбцов длЯ обработки."        Exit Sub    End If        ' Найти последнюю строку с данными на листе "ђегистрациЯ"    '----- 2.  Find last row in Регистрация ------------------------------------------------    Dim lastRowReg As Long    lastRowReg = wsRegistration.Cells(wsRegistration.Rows.Count, 1).End(xlUp).Row        lastRowLog = lastRowLog + 1    wsLog.Cells(lastRowLog, 1).Value = "lastRow in wsRegistration.Cells = " & lastRowReg    lastRowLog = lastRowLog + 1    '------------------------------------------------    ' формирование значение "ключ строки" на листе ђегистрациЯ    ' и копирование данных участников и "ключ строки" на _ист „анные        ' Коллекция уникальных ключей записываемых в столбец ColmnIndexKey    '------ 3.  Build unique key and check for duplicates ----------------------------------    Set uniqueKeys = New Collection    uniqueKeys.Add "0", "0" 'добавляем 1й элемент коллекции, который не будет использоваться и не встречается среди ключей строки    'Проход по каждой строке от последней до первой    For i = lastRowReg To 2 Step -1        'Удалить все нецифровые символы из Ячейки в столбце J "Ваш номер телефона для связи"        '--- 3a.  Clean the phone number – keep only digits -------------------------------                Dim cleanedValue As String        cleanedValue = ""        ' Перебор каждого символа в строки с номером телефона        Dim charPosition As Integer        For charPosition = 1 To Len(wsRegistration.Cells(i, ColmnIndexPhone).Value)            Dim char As String            char = Mid(wsRegistration.Cells(i, ColmnIndexPhone).Value, charPosition, 1)            ' Проверка, ЯвлЯетсЯ ли символ цифровым            If IsNumeric(char) Then                ' Добавление цифрового символа в новую строку                cleanedValue = cleanedValue & char            End If        Next charPosition                '!!!  добавить удаление пробелов из значений столбцов ”€Ћ                '‘оедините значениЯ из столбцов ”амилиЯ, €мЯ, Ћтчество и очищенный Ќомер телефона        ' и записать в столбец "ключ строки"        'wsLog.Cells(lastRowLog, 1).Value = "ColmnIndexFamilia = " & ColmnIndexFamilia        'lastRowLog = lastRowLog + 1        'wsLog.Cells(lastRowLog, 1).Value = "ColmnIndexName = " & ColmnIndexName        'lastRowLog = lastRowLog + 1        'wsLog.Cells(lastRowLog, 1).Value = "ColmnIndexKey = " & ColmnIndexKey        'lastRowLog = lastRowLog + 1                '--- 3b.  Compose the key (Фамилия;Имя;Отчество;Номер)        cellValue = wsRegistration.Cells(i, ColmnIndexFamilia).Value & ";" _                                            & wsRegistration.Cells(i, ColmnIndexName).Value & ";" _                                            & wsRegistration.Cells(i, ColmnIndexName2).Value & ";" _                                            & cleanedValue        wsRegistration.Cells(i, ColmnIndexKey).Value = cellValue        '--- 3c.  Write key; check for duplicates -----------------------------------        On Error Resume Next        uniqueKeys.Add cellValue, cellValue        If Err.Number = 0 Then            '…сли ошибки нет, значит, значение не существует, поэтому установите 1 в столбце COLUMN_CHECK            wsRegistration.Cells(i, ColmnIndexCheck).Value = 1        Else            '…сли есть ошибка, значит, значение уже существует, поэтому установите 0 в столбце COLUMN_CHECK            wsRegistration.Cells(i, ColmnIndexCheck).Value = 0                        wsLog.Cells(lastRowLog, 1).Value = "wsRegistration, строка " & i & " дубль, key = " & cellValue            lastRowLog = lastRowLog + 1            Err.Clear        End If        On Error GoTo 0    Next i    ' _авершение цикла чтениЯ строк листа ђегистрациЯ и запись в столбец  COLUMN_KEY ("ключ-строка") значаниЯ ключа    ' и установлениЯ признака последней записи при наличии дублей    '================================================    '------------------------------------------------    '”ормирвоание диаппазона Ячеек листа ђегистрациЯ с данными об участниках (и по выбору смен служений)    ' длЯ копированиЯ на лист „анные        ' ‘обрать данные длЯ строк с COLUMN_ACCOUNT = 1 "“читывать регистрацию (=1) или нет (=0) - ручнаЯ корретировка после автопроверки дублей"    Set rngData = Nothing    Set rngDataServ = Nothing    '----- 4.  Build a UNION range that contains all needed columns    '     (Familia, Имя, Отчество, Телефон, Key, Account)    For i = 2 To lastRowReg        If wsRegistration.Cells(i, ColmnIndexAccount).Value = 1 Then                    Dim rngCombined As Range            Set rngCombined = Union(wsRegistration.Cells(i, ColmnIndexFamilia), wsRegistration.Cells(i, ColmnIndexName), _                                    wsRegistration.Cells(i, ColmnIndexName2), wsRegistration.Cells(i, ColmnIndexPhone), _                                    wsRegistration.Cells(i, ColmnIndexKey), wsRegistration.Cells(i, ColmnIndexAccount))                        If rngData Is Nothing Then                Set rngData = rngCombined            Else                Set rngData = Union(rngData, rngCombined)            End If        End If    Next i        ' Љопирование и вставка данных    '----- 5.  Copy union to Данные -----------------------------------------------    If Not rngData Is Nothing Then        rngData.Copy        wsData.Cells(FIRST_ROW_DATASHEET_FOR_RECORDS, 1).PasteSpecial xlPasteValues        Application.CutCopyMode = False    End If        ' ‘ортировать первые 3 столбца в алфавитном порЯдке    ' определение последней не пустой строки по Ячейкам 1го столбца    'lastDataRow = wsData.Cells(wsData.Rows.Count, 1).End(xlUp).Row        ' определить количество строк скопированного иапазона и определить последню строку листа с этим диапазоном     '----- 6.  Determine last row after paste ------------------------------------    lastDataRow = 0    If Not rngData Is Nothing Then        lastDataRow = rngData.Rows.Count    End If        '---- log    wsLog.Cells(lastRowLog, 1).Value = "Љоличество строк диаппазона копирвоаниЯ (данные об участниках с листа ђегистрациЯ)"    wsLog.Cells(lastRowLog, 3).Value = lastDataRow    '---- log ---        lastDataRow = lastDataRow + 4    'With wsData    '    If lastDataRow >= 5 Then    '        .Range(.Cells(5, 1), .Cells(lastDataRow, 6)).Sort _    '            Key1:=.Range(.Cells(2, 1), .Cells(lastDataRow, 1)), _    '            Order1:=xlAscending, _    '            Key2:=.Range(.Cells(2, 2), .Cells(lastDataRow, 2)), _    '            Order2:=xlAscending, _    '            Key3:=.Range(.Cells(2, 3), .Cells(lastDataRow, 3)), _    '            Order3:=xlAscending    '    End If    'End With        wsLog.Cells(lastRowLog, 1).Value = "ColmnIndexFamilia"    wsLog.Cells(lastRowLog, 2).Value = ColmnIndexFamilia    wsLog.Cells(lastRowLog + 1, 1).Value = "ColmnIndexName"    wsLog.Cells(lastRowLog + 1, 2).Value = ColmnIndexName        wsLog.Cells(lastRowLog + 2, 1).Value = "ColmnIndexName2"    wsLog.Cells(lastRowLog + 2, 2).Value = ColmnIndexName2        wsLog.Cells(lastRowLog + 3, 1).Value = "ColmnIndexPhone"    wsLog.Cells(lastRowLog + 3, 2).Value = ColmnIndexPhone        wsLog.Cells(lastRowLog + 4, 1).Value = "ColmnIndexKey"    wsLog.Cells(lastRowLog + 4, 2).Value = ColmnIndexKey        wsLog.Cells(lastRowLog + 5, 1).Value = "ColmnIndexCheck"    wsLog.Cells(lastRowLog + 5, 2).Value = ColmnIndexCheck        wsLog.Cells(lastRowLog + 6, 1).Value = "ColmnIndexAccount"    wsLog.Cells(lastRowLog + 6, 2).Value = ColmnIndexAccount    lastRowLog = lastRowLog + 7            ' Обработка строк листа РегистрациЯ с 2 по последнюю строку    lastDataRow = FIRST_ROW_DATASHEET_FOR_RECORDS    For rowNumber = 2 To lastRowReg ' 2 вынести в глобальную переменную - задаваемый параметр        ' Проверить значение в  столбце ColmnIndexAccount        If wsRegistration.Cells(rowNumber, ColmnIndexAccount).Value = 1 Then            Dim colNumber As Long                        ' -- log            wsLog.Cells(lastRowLog, 1).Value = wsRegistration.Cells(rowNumber, ColmnIndexKey).Value            ' --log --                        For colNumber = 2 To UBound(registrationColumns)                If wsRegistration.Cells(rowNumber, registrationColumns(colNumber)) <> "" Then                    wsData.Cells(lastDataRow, colIndex + colNumber - 2).Value = 1                Else                    wsData.Cells(lastDataRow, colIndex + colNumber - 2).Value = 0                End If            Next colNumber            lastRowLog = lastRowLog + 1            lastDataRow = lastDataRow + 1        End If    Next rowNumber    '----- 7.  Sort by first three columns (Фамилия;Имя;Отчество) ----------------    Call SortData(wsData, FIRST_ROW_DATASHEET_FOR_RECORDS, lastDataRow)    End SubSub ClearLoggingSheet()    ' очищает полностью от значаений лист _огировнаие    Dim wsLog As Worksheet    Set wsLog = ThisWorkbook.Sheets(LOG_SHEET_NAME)        ' Ћчистить все згачениЯ на листе "_огирование"    wsLog.Cells.ClearContents        wsLog.Cells(1, 1).Value = "_ист очищен"End SubSub ClearSheetData(ws As Worksheet)    ' Ћчищает лист (передаетсЯ ссылка на конкретный лист)    ' используетсЯ дл Яочитки значаний с листа „анные со строки, заданой в глобальнйо переменной    ' FIRST_ROW_DATASHEET_FOR_RECORDS        ' Ћпределить последнюю непустую строку и последнюю непустую колонку на листе "„анные"    Dim lastDataRow As Long    lastDataRow = ws.Cells.Find("*", SearchOrder:=xlByRows, SearchDirection:=xlPrevious).Row    Dim lastCol As Long    lastCol = ws.Cells.Find("*", SearchOrder:=xlByColumns, SearchDirection:=xlPrevious).Column    ' Ћпределить диапазон от A5 до последней непустой Ячейки    Dim dataRange As Range    If lastDataRow > FIRST_ROW_DATASHEET_FOR_RECORDS Then        Set dataRange = Range(Cells(FIRST_ROW_DATASHEET_FOR_RECORDS, 1), Cells(lastDataRow, lastCol))            ' Ћчистить диапазон от значений (оставить форматирование)        If Not dataRange Is Nothing Then            dataRange.ClearContents        End If    End IfEnd SubSub Create_Key_and_Accept_collums()    End Sub'======================================================================'  Подпроцедура – генерация листа «СПИСОК ДЛЯ ВСЕХ» из листа «Данные»'======================================================================Sub GenerateScheduleForAll()    '--- Константы ---------------------------------------------    Const OUT_SHEET        As String = "СПИСОК ДЛЯ ВСЕХ"    Const DAYS_TO_SHOW     As Long = 5                  'кол-во дней    Const DATE_START       As Date = #7/15/2026#        'первый день    Const DATA_SHEET_NAME  As String = "Данные"    Const FIRST_ROW_DATA   As Long = 5                  'стартовые данные    Const COL_INDEX        As Long = 13                 'м-й столбец (наличия "1"/"0")    Const HEADER_ROW      As Long = 1    Const DATE_ROW        As Long = 2    Const SHIFT_ROW       As Long = 3    Dim wsSrc   As Worksheet    Dim wsDest  As Worksheet    Dim lastRowSrc As Long, outRow As Long    Dim lastColSrc As Long    '--- 1. Получаем ссылки -----------------------------------    Set wsSrc = ThisWorkbook.Worksheets(DATA_SHEET_NAME)    On Error Resume Next    Set wsDest = ThisWorkbook.Worksheets(OUT_SHEET)    On Error GoTo 0    If wsDest Is Nothing Then        Set wsDest = ThisWorkbook.Worksheets.Add( _                     After:=ThisWorkbook.Worksheets(ThisWorkbook.Worksheets.Count))        wsDest.Name = OUT_SHEET    End If    wsDest.Cells.Clear    '--- 2. Вставляем заголовки в лист «СПИСОК ДЛЯ ВСЕХ» ----------With wsDest    .Cells(1, 1).Value = "Фамилия"    .Cells(1, 2).Value = "Имя"    .Cells(1, 3).Value = "Отчество"    .Cells(1, 4).Value = "Телефон"    Dim d, colDate As Long    For d = 0 To DAYS_TO_SHOW - 1        colDate = 5 + d * 2            '5, 7, 9, 11, 13        '1-я строка – дата (будет объединена)        .Cells(1, colDate).Value = Format(DATE_START + d, "dd mmmm")        '2-я строка – подписи «СЛУЖЕНИЕ» / «СМЕНА»        .Cells(2, colDate).Value = "СЛУЖЕНИЕ"        .Cells(2, colDate + 1).Value = "СМЕНА"        '--- Объединяем ячейки-дату (чтобы она покрыла два столбца)----        With .Range(.Cells(1, colDate), .Cells(1, colDate + 1))            .Merge            .HorizontalAlignment = xlCenter          'выравнивание по центру            .VerticalAlignment = xlCenter        End With    Next dEnd With    outRow = 3       'стартовые строки с FИО    '--- 3. Карта столбцов (colPos = Service, Date, Shift) ----------    lastColSrc = wsSrc.Cells(1, wsSrc.Columns.Count).End(xlToLeft).Column    Dim colInfo() As Variant    ReDim colInfo(COL_INDEX To lastColSrc, 1 To 3)    '1-столбец – service, 2-date, 3-shift    Dim p As Long    For p = COL_INDEX To lastColSrc        colInfo(p, 1) = wsSrc.Cells(HEADER_ROW, p).Value        colInfo(p, 2) = CDate(wsSrc.Cells(DATE_ROW, p).Value)        colInfo(p, 3) = wsSrc.Cells(SHIFT_ROW, p).Value    Next p    '--- 4. Словарь «дата > список столбцов» -----------------------    Dim dateDict As Object          'Dictionary    Dim key As Variant    Dim segColl As New Collection   'место для одной коллекции    Set dateDict = CreateObject("Scripting.Dictionary")    For p = COL_INDEX To lastColSrc        key = Format(colInfo(p, 2), "dd.mm.yyyy")        If Not dateDict.Exists(key) Then          'создаём новый список колонок            dateDict.Add key, New Collection        End If        dateDict(key).Add p    Next p    '--- 5. Уникальные даты (отсортированные) ----------------------    Dim uniqDates() As Variant    uniqDates = dateDict.Keys    Call QuickSortDates(uniqDates, LBound(uniqDates), UBound(uniqDates))    '--- 6. Проходим по участникам ---------------------------------    lastRowSrc = wsSrc.Cells(wsSrc.Rows.Count, 1).End(xlUp).Row    Dim i As Long, svcCol As Long    Dim found As Boolean    Dim curDateKey As Variant    Dim svcIdx As Long    Dim svcName As String, shiftName As String    Dim colDateOut As Long    For i = FIRST_ROW_DATA To lastRowSrc        Dim surname As String:    surname = wsSrc.Cells(i, 1).Value        Dim name_ As String:      name_ = wsSrc.Cells(i, 2).Value        Dim patronymic As String: patronymic = wsSrc.Cells(i, 3).Value        Dim phone As String:      phone = wsSrc.Cells(i, 4).Value        '--- Проверка наличия хотя бы одной услуги        found = False        For svcCol = COL_INDEX To lastColSrc            If wsSrc.Cells(i, svcCol).Value = 1 Then                found = True                Exit For            End If        Next svcCol        If Not found Then GoTo NextParticipant        '--- Записываем ФИО-Телефон        With wsDest            .Cells(outRow, 1).Value = surname            .Cells(outRow, 2).Value = name_            .Cells(outRow, 3).Value = patronymic            .Cells(outRow, 4).Value = phone        End With        '--- По каждому дню выставляем службу и смену, если есть        For Each curDateKey In uniqDates            colDateOut = 5 + (DateDiff("d", DATE_START, DateValue(curDateKey)) * 2)            'определяем наличие участия в этом дне            svcIdx = 0            Dim list As Collection            Set list = dateDict(curDateKey)           'список колонок к дате            Dim c As Variant            For Each c In list                If wsSrc.Cells(i, c).Value = 1 Then                    svcIdx = c                    Exit For                End If            Next c            If svcIdx > 0 Then                svcName = colInfo(svcIdx, 1)                shiftName = colInfo(svcIdx, 3)            Else                svcName = ""                shiftName = ""            End If            wsDest.Cells(outRow, colDateOut).Value = svcName            wsDest.Cells(outRow, colDateOut + 1).Value = shiftName        Next curDateKey        outRow = outRow + 1NextParticipant:    Next i    '--- 7. Финальная сортировка -------------------------------'--- 5. Финальная сортировка (только данные участника) -------------With wsDest.Sort    .SortFields.Clear    .SortFields.Add key:=wsDest.Range("A3:A" & outRow - 1), Order:=xlAscending    .SortFields.Add key:=wsDest.Range("B3:B" & outRow - 1), Order:=xlAscending    .SortFields.Add key:=wsDest.Range("C3:C" & outRow - 1), Order:=xlAscending    .SetRange wsDest.Range("A3:N" & outRow - 1)   'данные с 3-й строки    .Header = xlNo    .ApplyEnd With    MsgBox "Лист '" & OUT_SHEET & "' сформирован. Участников: " & _           (outRow - 3), vbInformationEnd Sub'======================================================================'  Быстрая сортировка массива дат (string)'======================================================================Private Sub QuickSortDates(ByRef arr() As Variant, ByVal first As Long, ByVal last As Long)    Dim i As Long, j As Long    Dim pivot As Variant, temp As Variant    If first < last Then        pivot = arr((first + last) \ 2)        i = first        j = last        Do While i <= j            Do While arr(i) < pivot: i = i + 1: Loop            Do While arr(j) > pivot: j = j - 1: Loop            If i <= j Then                temp = arr(i)                arr(i) = arr(j)                arr(j) = temp                i = i + 1                j = j - 1            End If        Loop        QuickSortDates arr, first, j        QuickSortDates arr, i, last    End IfEnd SubSub Main()        colIndex = 13 ' ‘толбец M соотвествует номеру 13    ReDim registrationColumns(1) ' инициирование массив        Dim lastRow As Long    Dim i As Long    'Dim regEx As Object    Dim cellValue As String    Dim uniqueKeys As Collection           'Ћпределить объекты листов "ђегистрациЯ" и "данные"    Set wsRegistration = ThisWorkbook.Sheets(REGISTRATION_SHEET_NAME)    Set wsData = ThisWorkbook.Sheets(DATA_SHEET_NAME)    Set wsLog = ThisWorkbook.Sheets(LOG_SHEET_NAME)        Call ClearLoggingSheet    wsLog.Cells(1, 1).Value = Format(Now(), "dd.mm.yyyy hh:mm:ss")    wsLog.Cells(1, 1).NumberFormat = "dd.mm.yyyy hh:mm:ss"    logRow = 2            ' определить номера столбцов по заданным подстрокам, входЯщих в название столбцов (значание Ячейки 1й строки столбцов)    ColmnIndexFamilia = FindColumnWithStrings(wsRegistration, COLUMN_FAMILIA, "", "")    ColmnIndexName = FindColumnWithStrings(wsRegistration, COLUMN_NAME, "", "")    ColmnIndexName2 = FindColumnWithStrings(wsRegistration, COLUMN_NAME_2, "", "")    ColmnIndexPhone = FindColumnWithStrings(wsRegistration, COLUMN_PHONE, "", "")    ColmnIndexKey = FindColumnWithStrings(wsRegistration, COLUMN_KEY, "", "")    ColmnIndexCheck = FindColumnWithStrings(wsRegistration, COLUMN_CHECK, "", "")    ColmnIndexAccount = FindColumnWithStrings(wsRegistration, COLUMN_ACCOUNT, "", "")            'Ћтключение автоматический пересчет формул    Application.Calculation = xlCalculationManual            '------------------------------------------------    ' на листе „анные в 4ю строку прописываем номера столбцов листа ђегистрациЯ в заголовке которых    ' присутствуют названиЯ соответствующих служений, дата, название смены    Call FindRegistrationColumns        'Џересчет формул    Application.Calculate    '    Call ClearSheetData(wsData)        ' Џосле завершениЯ цикла с заполнением массива вывести значениЯ массива в пустую строку листа "_огирование"    ' …сли массив не пустой, записать его значениЯ в лист _огирование    wsLog.Cells(logRow, 1).Value = "registrationColumns:"    If UBound(registrationColumns) >= 0 Then                For i = 2 To UBound(registrationColumns)            wsLog.Cells(logRow, i + 1).Value = registrationColumns(i)            wsLog.Cells(logRow + 1, i + 1).Value = wsRegistration.Cells(1, registrationColumns(i)).Value        Next i    Else        wsLog.Cells(logRow, i + 1).Value = "Њассив пуст, ничего нечего записывать."    End If    logRow = logRow + 2    '------------------------------------------------        Call CopyToData        Call GenerateScheduleForAll    'Включение автоматический пересчет формул    Application.Calculation = xlCalculationAutomatic    'Пересчет формул    Application.Calculate           ' Ћчистка памЯти    Set rngData = Nothing    Set dataRange = Nothing    Set wsData = Nothing    Set wsRegistration = Nothing    Set regEx = Nothing    End Sub
+import xlwings as xw
+from datetime import datetime, timedelta
+
+# --- ГЛОБАЛЬНЫЕ КОНСТАНТЫ ---
+REGISTRATION_SHEET_NAME = "Регистрация"
+DATA_SHEET_NAME = "Данные"
+LOG_SHEET_NAME = "Логирование"
+OUT_SHEET_NAME = "СПИСОК ДЛЯ ВСЕХ"
+
+COLUMN_FAMILIA = "Фамилия"
+COLUMN_NAME = "Имя"
+COLUMN_NAME_2 = "Отчество"
+COLUMN_PHONE = "Номер телефона"
+COLUMN_KEY = "ключ строки"
+COLUMN_CHECK = "Автопроверка дублей"
+COLUMN_ACCOUNT = "Учитывать регистрацию"
+
+FIRST_ROW_DATASHEET_FOR_RECORDS = 5
+COL_INDEX_START = 13  # Столбец M
+DAYS_TO_SHOW = 5
+DATE_START = datetime(2026, 7, 15)
+
+
+# --- ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ---
+
+def find_column_with_strings(ws, term1, term2="", term3=""):
+    """Ищет номер столбцов по совпадению подстрок в первой строке."""
+    last_col = ws.range('A1').end('right').column
+    if last_col == ws.book.app.range('A1').columns.count:
+        return -1
+    
+    headers = ws.range((1, 1), (1, last_col)).value
+    if not isinstance(headers, list):
+        headers = [headers]
+        
+    for idx, val in enumerate(headers):
+        val_str = str(val or "")
+        if term1 in val_str and term2 in val_str and term3 in val_str:
+            return idx + 1
+    return -1
+
+
+def clean_phone(phone_val):
+    """Оставляет в строке номера телефона только цифры."""
+    if phone_val is None:
+        return ""
+    return "".join([c for c in str(phone_val) if c.isdigit()])
+
+
+def init_logging_sheet(ws_log):
+    """Очищает лист логирования и ставит метку времени."""
+    ws_log.clear_contents()
+    ws_log.range('A1').value = datetime.now().strftime("%d.%m.%Y %H:%M:%S")
+    return 2
+
+
+def get_key_columns_dict(ws_reg):
+    """Собирает индексы служебных столбцов листа Регистрация."""
+    return {
+        "familia": find_column_with_strings(ws_reg, COLUMN_FAMILIA),
+        "name": find_column_with_strings(ws_reg, COLUMN_NAME),
+        "name2": find_column_with_strings(ws_reg, COLUMN_NAME_2),
+        "phone": find_column_with_strings(ws_reg, COLUMN_PHONE),
+        "key": find_column_with_strings(ws_reg, COLUMN_KEY),
+        "check": find_column_with_strings(ws_reg, COLUMN_CHECK),
+        "account": find_column_with_strings(ws_reg, COLUMN_ACCOUNT)
+    }
+
+
+# --- ЛОГИЧЕСКИЕ БЛОКИ ДЛЯ ВЫНЕСЕНИЯ ИЗ MAIN ---
+
+def map_registration_columns(ws_reg, ws_data, ws_log, log_row):
+    """Динамически сопоставляет столбцы листа Данные с листом Регистрация."""
+    max_cols = ws_data.range((1, ws_data.cells.columns.count)).end('left').column
+    if max_cols < COL_INDEX_START:
+        max_cols = COL_INDEX_START
+        
+    registration_columns = [None, None]  # Отступы для соответствия логике VBA
+    
+    for col in range(COL_INDEX_START, max_cols + 1):
+        val1 = str(ws_data.range((1, col)).value or "").strip()
+        val2 = str(ws_data.range((2, col)).value or "").strip()
+        val3 = str(ws_data.range((3, col)).value or "").strip()
+        
+        if val1 != "":
+            matched_col = find_column_with_strings(ws_reg, val1, val2, val3)
+            ws_data.range((4, col)).value = matched_col
+            registration_columns.append(matched_col)
+        else:
+            registration_columns.append(-1)
+            
+    # Логирование сопоставленных столбцов
+    ws_log.range((log_row, 1)).value = "registrationColumns:"
+    for idx, col_num in enumerate(registration_columns[2:], start=2):
+        ws_log.range((log_row, idx + 1)).value = col_num
+        if col_num and col_num > 0:
+            ws_log.range((log_row + 1, idx + 1)).value = ws_reg.range((1, col_num)).value
+            
+    return registration_columns, max_cols
+
+
+def process_duplicates_and_keys(ws_reg, ws_log, key_cols):
+    """Генерирует уникальные ключи строк и отмечает дубликаты."""
+    last_row_reg = ws_reg.range('A' + str(ws_reg.cells.rows.count)).end('up').row
+    if last_row_reg < 2:
+        return last_row_reg
+
+    unique_keys = set()
+    # Проход снизу вверх аналогично VBA
+    for i in range(last_row_reg, 1, -1):
+        phone_cleaned = clean_phone(ws_reg.range((i, key_cols["phone"])).value)
+        f = str(ws_reg.range((i, key_cols["familia"])).value or "").strip()
+        n = str(ws_reg.range((i, key_cols["name"])).value or "").strip()
+        o = str(ws_reg.range((i, key_cols["name2"])).value or "").strip()
+        
+        row_key = f"{f};{n};{o};{phone_cleaned}"
+        ws_reg.range((i, key_cols["key"])).value = row_key
+        
+        if row_key not in unique_keys:
+            unique_keys.add(row_key)
+            ws_reg.range((i, key_cols["check"])).value = 1
+        else:
+            ws_reg.range((i, key_cols["check"])).value = 0
+            last_row_log = ws_log.range('A' + str(ws_log.cells.rows.count)).end('up').row + 1
+            ws_log.range((last_row_log, 1)).value = f"wsRegistration, строка {i} дубль, key = {row_key}"
+            
+    return last_row_reg
+
+
+def copy_registration_to_data(ws_reg, ws_data, ws_log, key_cols, last_row_reg, reg_cols, max_cols):
+    """Переносит отфильтрованных участников и их статусы на лист Данные с сортировкой."""
+    # Очистка старых записей на листе Данные
+    last_row_clear = ws_data.range('A' + str(ws_data.cells.rows.count)).end('up').row
+    if last_row_clear >= FIRST_ROW_DATASHEET_FOR_RECORDS:
+        ws_data.range(f"A{FIRST_ROW_DATASHEET_FOR_RECORDS}:{xw.utils.col_name(max_cols)}{last_row_clear}").clear_contents()
+        
+    data_to_paste = []
+    status_matrix = []
+    
+    # Сбор данных по активным участникам (Account == 1)
+    for i in range(2, last_row_reg + 1):
+        if ws_reg.range((i, key_cols["account"])).value == 1:
+            data_to_paste.append([
+                ws_reg.range((i, key_cols["familia"])).value,
+                ws_reg.range((i, key_cols["name"])).value,
+                ws_reg.range((i, key_cols["name2"])).value,
+                ws_reg.range((i, key_cols["phone"])).value,
+                ws_reg.range((i, key_cols["key"])).value,
+                ws_reg.range((i, key_cols["account"])).value
+            ])
+            
+            row_statuses = []
+            for col_num in reg_cols[2:]:
+                if col_num and col_num > 0 and ws_reg.range((i, col_num)).value:
+                    row_statuses.append(1)
+                else:
+                    row_statuses.append(0)
+            status_matrix.append(row_statuses)
+            
+    current_data_row = FIRST_ROW_DATASHEET_FOR_RECORDS
+    if data_to_paste:
+        # Пакетная вставка личных данных и статусов смен
+        ws_data.range((current_data_row, 1)).value = data_to_paste
+        ws_data.range((current_data_row, COL_INDEX_START)).value = status_matrix
+        
+        last_row_log = ws_log.range('A' + str(ws_log.cells.rows.count)).end('up').row + 1
+        ws_log.range((last_row_log, 1)).value = "Количество строк диапазона копирования"
+        ws_log.range((last_row_log, 3)).value = len(data_to_paste)
+        
+        current_data_row += len(data_to_paste)
+        
+    # Сортировка листа Данные по ФИО
+    if current_data_row > FIRST_ROW_DATASHEET_FOR_RECORDS:
+        sort_range = ws_data.range(f"A{FIRST_ROW_DATASHEET_FOR_RECORDS}:{xw.utils.col_name(max_cols)}{current_data_row - 1}")
+        sort_range.api.Sort(Key1=ws_data.range(f"A{FIRST_ROW_DATASHEET_FOR_RECORDS}").api, Order1=1,
+                            Key2=ws_data.range(f"B{FIRST_ROW_DATASHEET_FOR_RECORDS}").api, Order2=1,
+                            Key3=ws_data.range(f"C{FIRST_ROW_DATASHEET_FOR_RECORDS}").api, Order3=1, Header=2)
+
+
+def generate_schedule_for_all(wb, ws_data, max_cols):
+    """
+    Создает и заполняет финальный шахматный отчет 'СПИСОК ДЛЯ ВСЕХ'.
+    Перенесено из VBA-процедуры Sub GenerateScheduleForAll().
+    """
+    # 1. Подготовка и очистка целевого листа
+    if OUT_SHEET_NAME in [s.name for s in wb.sheets]:
+        ws_dest = wb.sheets[OUT_SHEET_NAME]
+        ws_dest.clear()
+    else:
+        ws_dest = wb.sheets.add(name=OUT_SHEET_NAME, after=wb.sheets[wb.sheets.count-1])
+        
+    # 2. Запись статических заголовков ФИО
+    ws_dest.range('A1').value = ["Фамилия", "Имя", "Отчество", "Телефон"]
+    
+    # 3. Генерация календарной сетки (даты и подписи смен)
+    for d in range(DAYS_TO_SHOW):
+        col_date = 5 + d * 2
+        current_date = DATE_START + timedelta(days=d)
+        
+        # Запись объединенной даты во 1-ю строку и подзаголовков во 2-ю
+        ws_dest.range((1, col_date)).value = current_date.strftime("%d %B")
+        ws_dest.range((2, col_date)).value = "СЛУЖЕНИЕ"
+        ws_dest.range((2, col_date + 1)).value = "СМЕНА"
+        
+        # Центрирование и объединение ячеек даты под 2 колонки
+        date_merge_rng = ws_dest.range((1, col_date), (1, col_date + 1))
+        date_merge_rng.merge()
+        date_merge_rng.api.HorizontalAlignment = -4108  # xlCenter
+        date_merge_rng.api.VerticalAlignment = -4108    # xlCenter
+        
+    # 4. Сбор карты рабочих колонок с листа Данные (Служение, Дата, Смена)
+    col_info = {}
+    for p in range(COL_INDEX_START, max_cols + 1):
+        svc_name = ws_data.range((1, p)).value
+        date_val = ws_data.range((2, p)).value
+        shift_name = ws_data.range((3, p)).value
+        
+        if date_val:
+            # Формирование строкового ключа даты для сопоставления
+            date_key = date_val.strftime("%d.%m.%Y") if isinstance(date_val, datetime) else str(date_val)
+            if date_key not in col_info:
+                col_info[date_key] = []
+            col_info[date_key].append({'col': p, 'service': svc_name, 'shift': shift_name})
+            
+    # 5. Заполнение расписания по участникам
+    last_row_src = ws_data.range('A' + str(ws_data.cells.rows.count)).end('up').row
+    out_row = 3
+    
+    if last_row_src >= FIRST_ROW_DATASHEET_FOR_RECORDS:
+        for i in range(FIRST_ROW_DATASHEET_FOR_RECORDS, last_row_src + 1):
+            # Проверяем, выбрал ли участник хотя бы одну смену (наличие единицы в строке)
+            row_vals = ws_data.range((i, COL_INDEX_START), (i, max_cols)).value
+            if not isinstance(row_vals, list):
+                row_vals = [row_vals]
+            if 1 not in row_vals:
+                continue  # Пропускаем участника, если у него везде нули
+                
+            # Чтение базовых анкетных данных
+            surname = ws_data.range((i, 1)).value
+            name_ = ws_data.range((i, 2)).value
+            patronymic = ws_data.range((i, 3)).value
+            phone = ws_data.range((i, 4)).value
+            
+            # Запись анкеты на целевой лист
+            ws_dest.range((out_row, 1)).value = [surname, name_, patronymic, phone]
+            
+            # Проход по календарным дням сетки и выставление назначений
+            for d in range(DAYS_TO_SHOW):
+                col_date_out = 5 + d * 2
+                cur_date_key = (DATE_START + timedelta(days=d)).strftime("%d.%m.%Y")
+                
+                svc_assigned = ""
+                shift_assigned = ""
+                
+                if cur_date_key in col_info:
+                    for item in col_info[cur_date_key]:
+                        # Если у участника стоит 1 в этой колонке на листе Данные
+                        if ws_data.range((i, item['col'])).value == 1:
+                            svc_assigned = item['service']
+                            shift_assigned = item['shift']
+                            break  # Берем первое найденное совпадение по дню
+                            
+                ws_dest.range((out_row, col_date_out)).value = svc_assigned
+                ws_dest.range((out_row, col_date_out + 1)).value = shift_assigned
+                
+            out_row += 1
+            
+    # 6. Итоговая сортировка результатов на листе по ФИО (колонки A, B, C)
+    if out_row > 3:
+        final_sort_range = ws_dest.range(f"A3:N{out_row - 1}")
+        final_sort_range.api.Sort(Key1=ws_dest.range("A3").api, Order1=1,
+                                  Key2=ws_dest.range("B3").api, Order2=1,
+                                  Key3=ws_dest.range("C3").api, Order3=1, Header=2)
+        
+    return out_row - 3  # Возвращает количество обработанных участников для MsgBox
+# --- ДИСПЕТЧЕР (ГЛАВНАЯ ФУНКЦИЯ) ---
+
+def main():
+    wb = xw.Book.caller()
+    
+    # Инициализация листов книги
+    ws_reg = wb.sheets[REGISTRATION_SHEET_NAME]
+    ws_data = wb.sheets[DATA_SHEET_NAME]
+    ws_log = wb.sheets[LOG_SHEET_NAME]
+    
+    # 1. Подготовка окружения и логов
+    log_row = init_logging_sheet(ws_log)
+    key_cols = get_key_columns_dict(ws_reg)
+    
+    # Оптимизация производительности Excel
+    wb.app.screen_updating = False
+    wb.app.calculation = 'manual'
+    
+    try:
+        # 2. Поиск соответствий заголовков по ключевым словам
+        reg_cols, max_cols = map_registration_columns(ws_reg, ws_data, ws_log, log_row)
+        
+        # 3. Генерация ключей участников и отсеивание дубликатов
+        last_row_reg = process_duplicates_and_keys(ws_reg, ws_log, key_cols)
+        
+        # 4. Копирование и агрегация данных на лист "Данные"
+        copy_registration_to_data(ws_reg, ws_data, ws_log, key_cols, last_row_reg, reg_cols, max_cols)
+        
+        # 5. Сборка и форматирование финальной шахматки расписания
+        total_participants = generate_schedule_for_all(wb, ws_data, max_cols)
+        
+        # Завершение процессов
+        wb.app.screen_updating = True
+        wb.sheets[OUT_SHEET_NAME].activate()
+        wb.app.api.MsgBox(f"Лист '{OUT_SHEET_NAME}' сформирован. Участников: {total_participants}", 64, "Успех")
+        
+    finally:
+        # Гарантированный возврат исходных настроек приложения Excel
+        wb.app.calculation = 'automatic'
+        wb.app.screen_updating = True
+
+
+def apply_changes_only():
+    """
+    Заглушка для вызова из ApplyChangesOnlyCall.
+    Сюда можно перенести логику частичного обновления данных.
+    """
+    pass
+
+
+def export_pdf_button():
+    """
+    Заглушка для вызова из ExportPDF.
+    Сюда можно перенести логику выгрузки отчета в PDF-формат.
+    """
+    pass
