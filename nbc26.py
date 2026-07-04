@@ -113,7 +113,13 @@ def process_duplicates_and_keys(ws_reg, ws_log, key_cols):
     if last_row_reg < 2:
         return last_row_reg
 
-    max_col_reg = ws_reg.range('A1').end('right').column
+    # Находим максимальный заполненный столбец на листе через used_range
+    max_col_reg = ws_reg.used_range.columns.count
+    # Если индексы служебных колонок больше, расширяем диапазон до них
+    required_max_col = max(key_cols.values())
+    if max_col_reg < required_max_col:
+        max_col_reg = required_max_col
+
     reg_data = ws_reg.range((1, 1), (last_row_reg, max_col_reg)).value
 
     unique_keys = set()
@@ -154,7 +160,12 @@ def copy_registration_to_data(ws_reg, ws_data, ws_log, key_cols, last_row_reg, r
     if last_row_clear >= FIRST_ROW_DATASHEET_FOR_RECORDS:
         ws_data.range(f"A{FIRST_ROW_DATASHEET_FOR_RECORDS}:{xw.utils.col_name(max_cols)}{last_row_clear}").clear_contents()
  
-    max_col_reg = ws_reg.range('A1').end('right').column
+    # Также используем used_range для безопасности индексов
+    max_col_reg = ws_reg.used_range.columns.count
+    required_max_col = max(max(key_cols.values()), max([c for c in reg_cols if c is not None] or [0]))
+    if max_col_reg < required_max_col:
+        max_col_reg = required_max_col
+
     reg_table = ws_reg.range((1, 1), (last_row_reg, max_col_reg)).value
 
     idx_f = key_cols["familia"] - 1
