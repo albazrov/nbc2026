@@ -2,6 +2,7 @@ import xlwings as xw
 import pandas as pd
 import numpy as np
 import traceback
+from datetime import datetime
 
 def get_log_sheet(wb):
     """Возвращает или создает очищенный лист для логов."""
@@ -11,6 +12,16 @@ def get_log_sheet(wb):
     except Exception:
         ws_log = wb.sheets.add('Логирование', after=wb.sheets[wb.sheets.count-1])
     return ws_log
+
+
+def get_log_sheet_no_clear(wb):
+    """Возвращает лист для логов БЕЗ очистки (для добавления записей)."""
+    try:
+        ws_log = wb.sheets['Логирование']
+    except Exception:
+        ws_log = wb.sheets.add('Логирование', after=wb.sheets[wb.sheets.count-1])
+    return ws_log
+
 
 
 def process_base_columns(reg_raw, log_messages):
@@ -276,6 +287,8 @@ def generate_all_participants_report(wb, filtered_reg, cols, mapping_dict, colum
         
     ws_out.range('A1').value = ["Фамилия", "Имя", "Отчество", "Телефон"]
     
+    # paragraph imports moved into PDF generator where used
+
     for d in range(days_to_show):
         col_date_idx = 5 + d * 2 
         ws_out.range((1, col_date_idx)).value = f"{15 + d} Июля"
@@ -359,19 +372,32 @@ def generate_daily_sheets(wb, daily_schedules, days_to_show, log_messages):
             thin_rows_indices = []
             current_row_excel = 2
             
+            def _clean(val):
+                if val is None:
+                    return ''
+                try:
+                    if pd.isna(val):
+                        return ''
+                except Exception:
+                    pass
+                s = str(val).strip()
+                if s.lower() in ('none', 'nan'):
+                    return ''
+                return s
+
             for _, sub_row in df_day.iterrows():
-                current_service = sub_row['Служение']
-                current_shift = sub_row['Смена']
-                
+                current_service = _clean(sub_row['Служение'])
+                current_shift = _clean(sub_row['Смена'])
+
                 if last_service is not None:
                     if current_service != last_service or current_shift != last_shift:
                         formatted_day_rows.append(["", "", "", "", "", ""])
                         thin_rows_indices.append(current_row_excel)
                         current_row_excel += 1
-                
+
                 formatted_day_rows.append([
-                    sub_row['Служение'], sub_row['Смена'], sub_row['Фамилия'],
-                    sub_row['Имя'], sub_row['Отчество'], str(sub_row['Телефон'])
+                    _clean(sub_row['Служение']), _clean(sub_row['Смена']), _clean(sub_row['Фамилия']),
+                    _clean(sub_row['Имя']), _clean(sub_row['Отчество']), _clean(sub_row['Телефон'])
                 ])
                 last_service = current_service
                 last_shift = current_shift
@@ -394,69 +420,211 @@ def generate_daily_sheets(wb, daily_schedules, days_to_show, log_messages):
             log_messages.append([f"Лист '{sheet_name}' пуст (0 участников)."])
 
 
+def create_export_sheets(wb, daily_schedules, days_to_show, log_messages):
+    """ТОЛЬКО обновляет текст на листах экспорта, сохраняя форматирование и структуру пользователя."""
+    for d in range(days_to_show):
+        sheet_name = f"PDF-{15 + d} июля"
+        try:
+            ws_export = wb.sheets[sheet_name]
+        except Exception:
+            continue # Пропускаем, если пользователь еще не создал лист-шаблон
+            
+        # Защита от полной очистки стилей: стираем исключительно ТЕКСТ в ячейках
+        ws_export.range('B1:B100').clear_contents()
+        ws_export.range('D1:F100').clear_contents()
+        
+        current_row = 1
+        date_label = f"{15 + d} июля | {datetime(2026, 7, 15 + d).strftime('%A')}"
+        
+        df_day = pd.DataFrame(daily_schedules[d])
+        df_day = df_day[df_day['Служение'].str.strip() != ""]
+        
+        reserved = {'СТОЛОВАЯ': 20, 'ПОРЯДОК': 12, 'БАНЯ': 3}
+        for serv_clean in ['СТОЛОВАЯ', 'ПОРЯДОК', 'БАНЯ']:
+            part_rows = df_day[df_day['Служение'].astype(str).str.upper() == serv_clean]
+            ws_export.range(f'B{current_row}').value = serv_clean
+            current_row += 1
+            
+            for i in range(reserved[serv_clean]):
+                if i < len(part_rows):
+                    row = part_rows.iloc[i]
+                    ws_export.range(f'B{current_row}').value = str(row['Смена']).upper()
+                    ws_export.range(f'D{current_row}').value = str(row['Фамилия'])
+                    ws_export.range(f'E{current_row}').value = str(row['Имя'])
+                    ws_export.range(f'F{current_row}').value = str(row['Отчество'])
+                current_row += 1
+        ws_export.range('A1').value = date_label
+
+
+
+def create_schedule_pdf(wb, daily_schedules, days_to_show, log_messages):
+    """Экспортирует настроенные пользователем области листов Excel в один векторный PDF."""
+    pdf_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'schedule.pdf')
+    try:
+        if os.path.exists(pdf_path): os.remove(pdf_path)
+        sheets_to_print = [f"PDF-{15 + d} июля" for d in range(days_to_show) if f"PDF-{15 + d} июля" in [s.name for s in wb.sheets]]
+        
+        if sheets_to_print:
+            wb.sheets[sheets_to_print].select()
+            wb.api.ExportAsFixedFormat(0, pdf_path)
+            wb.sheets.select()  # Снимаем групповое выделение
+            return pdf_path
+    except Exception as e:
+        log_messages.append([f"Ошибка экспорта PDF: {str(e)}"])
+    return None
+
+def export_pdf_button():
+    """Вызывается по нажатию кнопки экспорта PDF."""
+    wb = xw.Book.caller()
+    log_messages = []
+    create_schedule_pdf(wb, {}, 5, log_messages)
+
+
+def setup_blank_export_sheets():
+    """ОТДЕЛЬНАЯ КНОПКА: Пересоздает листы экспорта с нуля для первоначальной настройки."""
+    wb = xw.Book.caller()
+    days_to_show = 5
+    for d in range(days_to_show):
+        sheet_name = f"PDF-{15 + d} июля"
+        try: wb.sheets[sheet_name].delete()
+        except Exception: pass
+        
+        ws_export = wb.sheets.add(sheet_name, after=wb.sheets[wb.sheets.count - 1])
+        ws_export.range('A:A').column_width = 6.0
+        ws_export.range('B:B').column_width = 14
+        ws_export.range('C:C').column_width = 3.0  # Пустой разделительный столбец C
+        ws_export.range('D:F').column_width = 16
+        
+        # Строем пустую болванку под ручное выравнивание пользователем
+        current_row = 1
+        for serv, rows_count in [('СТОЛОВАЯ', 20), ('ПОРЯДОК', 12), ('БАНЯ', 3)]:
+            ws_export.range(f'B{current_row}').value = serv
+            current_row += 1 + rows_count
+
+
 def main():
+    """Вызывается по кнопке 'Применить Изменения'. НЕ трогает структуру листов."""
     wb = xw.Book.caller()
     ws_reg = wb.sheets['Регистрация']
     ws_data = wb.sheets['Данные']
     ws_log = get_log_sheet(wb)
     
-    # ПРОВЕРЯЕМ, ЗАПОЛНЕН ЛИ ЛИСТ "ИЗМЕНЕНИЯ" ПО ФАКТУ (строка 4 и далее)
     has_manual_changes = False
     try:
         ws_chg = wb.sheets['Изменения']
-        # Проверяем, есть ли текст в ячейке A4 (первая строка данных корректировки)
-        if ws_chg.range('A4').value is not None:
-            has_manual_changes = True
-    except:
-        pass
-        
-    if has_manual_changes:
-        log_messages = [["--- СТАРТ УМНОЙ РУЧНОЙ КОРРЕКТИРОВКИ (БЕЗ ЗАТИРАНИЯ) ---"]]
-    else:
-        log_messages = [["--- СТАРТ ПОЛНОГО ОБНОВЛЕНИЯ ИЗ АНКЕТ РЕГИСТРАЦИИ ---"]]
+        if ws_chg.range('A4').value is not None: has_manual_changes = True
+    except: pass
+    
+    log_messages = [["--- СТАРТ ОБРАБОТКИ ДАННЫХ (БЕЗ ПЕРЕСОЗДАНИЯ ЛИСТОВ) ---"]]
     
     try:
-        # 1. Чтение и очистка исходных анкет регистрации
         reg_raw = ws_reg.range('A1').options(pd.DataFrame, expand='table', index=False).value
         reg_raw = reg_raw.applymap(lambda x: x.strip() if isinstance(x, str) else x)
-            
-        # 2. Поиск колонок, дубликатов и обновление ключей строк
+        
         reg_raw, cols = process_base_columns(reg_raw, log_messages)
-        
-        # 3. Фильтрация активных записей (=1)
         filtered_reg = filter_and_sort_participants(reg_raw, cols, log_messages)
-        
-        # 4. Тройная генерация карты соответствия
         mapping_dict, column_day_idx, header_row_data, shift_row_data = build_mapping_matrix(filtered_reg, ws_data)
         
-        # ЕСЛИ ЛИСТ "ИЗМЕНЕНИЯ" ПУСТОЙ -> ЗАТИРАЕМ И ФОРМИРУЕМ МАТРИЦУ С НУЛЯ ИЗ АНКЕТ
         if not has_manual_changes:
+            # Запись единиц автопроверки строго по фиксированным координатам исходного кода
             ws_reg.range('A2').options(index=False, header=False).value = reg_raw.drop(columns=['Cleaned_Phone'])
             export_base_fields_to_data_sheet(ws_data, filtered_reg, cols)
             export_shift_matrix_to_data_sheet(ws_data, filtered_reg, mapping_dict, header_row_data, log_messages)
         else:
-            log_messages.append(["Обнаружены строки корректировки. Шаг затирания матрицы анкет пропущен."])
-
-        # 5. Применение точечных правок из листа "Изменения" поверх матрицы
-        apply_manual_changes(wb, ws_data, log_messages)
-
-        # 6. Формирование календарей на основе объединенного состояния
+            apply_manual_changes(wb, ws_data, log_messages)
+            
         date_start = pd.to_datetime('2026-07-15')
         days_to_show = 5
         
-        daily_schedules = generate_all_participants_report(
-            wb, filtered_reg, cols, mapping_dict, column_day_idx, 
-            header_row_data, shift_row_data, days_to_show, date_start, ws_data=ws_data
-        )
-        log_messages.append(["Итоговые отчеты и календари переформированы."])
+        daily_schedules = generate_all_participants_report(wb, filtered_reg, cols, mapping_dict, column_day_idx, header_row_data, shift_row_data, days_to_show, date_start, ws_data=ws_data)
         
         generate_daily_sheets(wb, daily_schedules, days_to_show, log_messages)
+        
+        # ТОЛЬКО обновляем текст внутри ячеек, форматирование пользователя не ломается!
+        create_export_sheets(wb, daily_schedules, days_to_show, log_messages)
+        
         log_messages.append(["--- МАКРОС УСПЕШНО СВЕРШИЛ РАБОТУ ---"])
-
     except Exception as e:
-        log_messages.append(["!!! ПРОИЗОШЛА ОШИБКА !!!"])
-        log_messages.append([str(e)])
-        log_messages.append([traceback.format_exc()])
+        log_messages.append(["!!! ПРОИЗОШЛА ОШИБКА !!!", str(e), traceback.format_exc()])
         
     ws_log.range('A1').value = log_messages
+
+
+
+def export_pdf_button():
+    """Функция для экспорта PDF по нажатию кнопки на листе."""
+    import os
+    
+    wb = xw.Book.caller()
+    
+    # Получаем существующее логирование и добавляем новые записи
+    ws_log = get_log_sheet_no_clear(wb)
+    
+    # Читаем существующие логи
+    last_row_log = ws_log.range('A' + str(ws_log.cells.last_cell.row)).end('up').row
+    existing_logs = []
+    if last_row_log >= 1:
+        existing_logs_data = ws_log.range(f'A1:A{last_row_log}').value
+        if existing_logs_data:
+            existing_logs = [item if isinstance(item, list) else [item] for item in existing_logs_data]
+    
+    timestamp = datetime.now().strftime("%d.%m.%Y %H:%M:%S")
+    new_logs = [
+        [""],
+        [f"--- ГЕНЕРАЦИЯ PDF ФАЙЛА ({timestamp}) ---"]
+    ]
+    
+    try:
+        # Получаем информацию о днях
+        days_to_show = 5
+        
+        # Собираем расписание из существующих листов дней
+        daily_schedules = {d: [] for d in range(days_to_show)}
+        
+        for d in range(days_to_show):
+            sheet_name = f"{15 + d} июля"
+            try:
+                ws_day = wb.sheets[sheet_name]
+                last_row = ws_day.range('A' + str(ws_day.cells.last_cell.row)).end('up').row
+                
+                if last_row >= 2:
+                    data_range = ws_day.range(f'A2:F{last_row}').value
+                    if data_range:
+                        rows_to_process = data_range if isinstance(data_range[0], (list, tuple)) else [data_range]
+                        for row in rows_to_process:
+                            if len(row) >= 6 and str(row[0]).strip():
+                                daily_schedules[d].append({
+                                    'Служение': str(row[0]).strip(),
+                                    'Смена': str(row[1]).strip(),
+                                    'Фамилия': str(row[2]).strip(),
+                                    'Имя': str(row[3]).strip(),
+                                    'Отчество': str(row[4]).strip(),
+                                    'Телефон': str(row[5]).strip()
+                                })
+            except: pass
+        
+        # Создаем PDF
+        pdf_path = create_schedule_pdf(wb, daily_schedules, days_to_show, [])
+        
+        # Создаем отдельные листы для экспорта
+        create_export_sheets(wb, daily_schedules, days_to_show, new_logs)
+        
+        # Получаем информацию о созданном файле
+        if os.path.exists(pdf_path):
+            file_size = os.path.getsize(pdf_path)
+            file_size_kb = file_size / 1024
+            new_logs.append([f"✓ PDF создан: {pdf_path}"])
+            new_logs.append([f"  Размер файла: {file_size_kb:.2f} KB ({file_size} bytes)"])
+        
+        new_logs.append(["✓ PDF успешно создан!"])
+        
+    except Exception as e:
+        new_logs.append(["!!! ОШИБКА ПРИ СОЗДАНИИ PDF !!!"])
+        new_logs.append([str(e)])
+        new_logs.append([traceback.format_exc()])
+    
+    # Объединяем старые логи с новыми
+    combined_logs = existing_logs + new_logs
+    ws_log.range('A1').value = combined_logs
+
 
