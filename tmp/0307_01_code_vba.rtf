@@ -1,0 +1,730 @@
+{\rtf1\ansi\ansicpg1251\cocoartf2761
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;}
+{\colortbl;\red255\green255\blue255;}
+{\*\expandedcolortbl;;}
+\paperw11900\paperh16840\margl1440\margr1440\vieww11520\viewh8400\viewkind0
+\pard\tx720\tx1440\tx2160\tx2880\tx3600\tx4320\tx5040\tx5760\tx6480\tx7200\tx7920\tx8640\pardirnatural\partightenfactor0
+
+\f0\fs24 \cf0 ' \uc0\u1107 \u1083 \u1086 \u1073 \u1072 \u1083 \u1100 \u1085 \u1099 \u1077  \u1087 \u1086 \u1089 \u1090 \u1086 \u1071 \u1085 \u1085 \u1099 \u1077  \u1079 \u1085 \u1072 \u1095 \u1077 \u1085 \u1080 \u1071 \
+Global colIndex As Long\
+Global logRow As Long\
+' \uc0\u1084 \u1072 \u1089 \u1089 \u1080 \u1074  \u1085 \u1086 \u1084 \u1077 \u1088 \u1086 \u1074  \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1086 \u1074  \u1083 \u1080 \u1089 \u1090 \u1072  \u1106 \u1077 \u1075 \u1080 \u1089 \u1090 \u1088 \u1072 \u1094 \u1080 \u1071 , \u1074  \u1082 \u1086 \u1090 \u1086 \u1088 \u1099 \u1093  \u1086 \u1090 \u1088 \u1072 \u1078 \u1072 \u1102 \u1090 \u1089 \u1071  \u1074 \u1099 \u1073 \u1086 \u1088  \u1089 \u1084 \u1077 \u1085  \u1089 \u1083 \u1091 \u1078 \u1077 \u1085 \u1080 \u1081 \
+Global registrationColumns() As Integer\
+\
+Global ColmnIndexFamilia, ColmnIndexName, ColmnIndexName2, ColmnIndexPhone As Long\
+Global ColmnIndexKey, ColmnIndexCheck, ColmnIndexAccount As Long\
+\
+Global wsRegistration As Worksheet\
+Global wsData As Worksheet\
+Global wsLog As Worksheet\
+\
+Global Const REGISTRATION_SHEET_NAME As String = "\uc0\u1056 \u1077 \u1075 \u1080 \u1089 \u1090 \u1088 \u1072 \u1094 \u1080 \u1103 "\
+Global Const DATA_SHEET_NAME As String = "\uc0\u1044 \u1072 \u1085 \u1085 \u1099 \u1077 "\
+Global Const LOG_SHEET_NAME As String = "\uc0\u1051 \u1086 \u1075 \u1080 \u1088 \u1086 \u1074 \u1072 \u1085 \u1080 \u1077 "\
+Global Const COLUMN_FAMILIA  As String = "\uc0\u1060 \u1072 \u1084 \u1080 \u1083 \u1080 \u1103 "\
+Global Const COLUMN_NAME  As String = "\uc0\u1048 \u1084 \u1103 "\
+Global Const COLUMN_NAME_2  As String = "\uc0\u1054 \u1090 \u1095 \u1077 \u1089 \u1090 \u1074 \u1086 "\
+Global Const COLUMN_PHONE  As String = "\uc0\u1053 \u1086 \u1084 \u1077 \u1088  \u1090 \u1077 \u1083 \u1077 \u1092 \u1086 \u1085 \u1072 "\
+Global Const COLUMN_KEY  As String = "\uc0\u1082 \u1083 \u1102 \u1095  \u1089 \u1090 \u1088 \u1086 \u1082 \u1080 "\
+Global Const COLUMN_CHECK  As String = "\uc0\u1040 \u1074 \u1090 \u1086 \u1087 \u1088 \u1086 \u1074 \u1077 \u1088 \u1082 \u1072  \u1076 \u1091 \u1073 \u1083 \u1077 \u1081 "\
+Global Const COLUMN_ACCOUNT  As String = "\uc0\u1059 \u1095 \u1080 \u1090 \u1099 \u1074 \u1072 \u1090 \u1100  \u1088 \u1077 \u1075 \u1080 \u1089 \u1090 \u1088 \u1072 \u1094 \u1080 \u1102 "\
+' \uc0\u1085 \u1086 \u1084 \u1077 \u1088  \u1089 \u1090 \u1088 \u1086 \u1082 \u1080  \u1083 \u1080 \u1089 \u1090 \u1072  \'84\u1072 \u1085 \u1085 \u1099 \u1077  \u1076 \u1083 \u1071  \u1079 \u1072 \u1087 \u1080 \u1089 \u1080  \u1076 \u1072 \u1085 \u1099 \u1093  \u1086 \u1073  \u1091 \u1095 \u1072 \u1089 \u1090 \u1085 \u1080 \u1082 \u1072 \u1093  \u1080  \u1074 \u1099 \u1073 \u1086 \u1088 \u1077  \u1080 \u1084 \u1080  \u1089 \u1084 \u1077 \u1085  \u1089 \u1083 \u1091 \u1078 \u1077 \u1085 \u1080 \u1081  (\u1082 \u1086 \u1087 \u1080 \u1088 \u1086 \u1074 \u1072 \u1085 \u1080 \u1077  \u1089  \u1083 \u1080 \u1089 \u1090 \u1072  \u1106 \u1077 \u1080 \u1089 \u1090 \u1088 \u1072 \u1094 \u1080 \u1071 )\
+Global Const FIRST_ROW_DATASHEET_FOR_RECORDS = 5\
+\
+Function FindColumnWithStrings0(wsName As String, searchTerm1 As String, searchTerm2 As String, searchTerm3 As String) As Integer\
+       \
+    Set ws = ThisWorkbook.Sheets(wsName)\
+    Dim firstRow As Range\
+    Set firstRow = ws.Rows(1).Cells\
+    \
+    Dim firstEmptyColumn As Long\
+    firstEmptyColumn = firstRow.Find("", SearchOrder:=xlByColumns, SearchDirection:=xlNext).Column - 1\
+    \
+    Dim colNumber As Integer\
+    colNumber = 0\
+    \
+    Dim cell As Range\
+    For Each cell In firstRow.Cells(1, 1).Resize(1, firstEmptyColumn)\
+        If InStr(cell.Value, searchTerm1) > 0 And _\
+           InStr(cell.Value, searchTerm2) > 0 And _\
+           InStr(cell.Value, searchTerm3) > 0 Then\
+            colNumber = cell.Column\
+            Exit For\
+        End If\
+    Next cell\
+    \
+    FindColumnWithStrings0 = colNumber\
+End Function\
+Function FindColumnWithStrings(ws As Worksheet, searchTerm1 As String, searchTerm2 As String, searchTerm3 As String) As Integer\
+        \
+    ' \uc0\u1039 \u1088 \u1086 \u1074 \u1077 \u1088 \u1080 \u1090 \u1100 , \u1095 \u1090 \u1086  ws \u1085 \u1077  Nothing\
+    If ws Is Nothing Then\
+        'MsgBox "\uc0\u1035 \u1073 \u1098 \u1077 \u1082 \u1090  Worksheet \u1085 \u1077  \u1079 \u1072 \u1076 \u1072 \u1085 !", vbExclamation\
+        FindColumnWithStrings = -1\
+        Exit Function\
+    End If\
+    \
+    Dim firstRow As Range\
+    Set firstRow = ws.Rows(1).Cells\
+    \
+    Dim firstEmptyColumn As Long\
+    firstEmptyColumn = firstRow.Find("", SearchOrder:=xlByColumns, SearchDirection:=xlNext).Column - 1\
+    \
+    Dim dataArr As Variant\
+    dataArr = firstRow.Cells(1, 1).Resize(1, firstEmptyColumn).Value\
+    \
+    Dim colNumber As Integer\
+    colNumber = -1\
+    \
+    For i = 1 To firstEmptyColumn\
+        If InStr(dataArr(1, i), searchTerm1) > 0 And _\
+            InStr(dataArr(1, i), searchTerm2) > 0 And _\
+            InStr(dataArr(1, i), searchTerm3) > 0 Then\
+                colNumber = i\
+                Exit For\
+        End If\
+    Next i\
+    \
+    Set firstRow = Nothing\
+    Set dataArr = Nothing\
+    \
+    FindColumnWithStrings = colNumber\
+End Function\
+Sub FindRegistrationColumns()\
+    ' \uc0\u1092 \u1091 \u1085 \u1082 \u1094 \u1080 \u1071  \u1086 \u1087 \u1088 \u1077 \u1076 \u1077 \u1083 \u1077 \u1071 \u1077 \u1090  \u1085 \u1086 \u1084 \u1077 \u1088 \u1072  \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1086 \u1074  \u1083 \u1080 \u1089 \u1090 \u1072  \u1106 \u1077 \u1075 \u1080 \u1089 \u1090 \u1088 \u1072 \u1094 \u1080 \u1071 , \u1074 \u1099 \u1087 \u1086 \u1083 \u1085 \u1071 \u1071  \u1087 \u1086 \u1080 \u1089 \u1082  \u1087 \u1086  \u1079 \u1072 \u1075 \u1086 \u1083 \u1086 \u1074 \u1082 \u1072  \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1086 \u1074  \u1080 \u1089 \u1087 \u1086 \u1083 \u1100 \u1079 \u1091 \u1071  \u1082 \u1083 \u1102 \u1095 \u1077 \u1074 \u1099 \u1077  \u1089 \u1083 \u1086 \u1074 \u1072 , \u1087 \u1088 \u1086 \u1087 \u1080 \u1089 \u1072 \u1085 \u1085 \u1099 \u1077  \u1074  \u1087 \u1077 \u1088 \u1074 \u1099 \u1093  \u1090 \u1088 \u1077 \u1093  \u1089 \u1090 \u1088 \u1086 \u1082 \u1072 \u1093  \u1083 \u1080 \u1089 \u1090 \u1072  \'84\u1072 \u1085 \u1085 \u1099 \u1077 \
+    ' \uc0\u1085 \u1072 \u1095 \u1080 \u1085 \u1072 \u1071  \u1089  \u1079 \u1072 \u1076 \u1072 \u1085 \u1085 \u1086 \u1075 \u1086  \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1072  colIndex - \u1087 \u1077 \u1088 \u1077 \u1076 \u1072 \u1090 \u1100  \u1074  \u1092 \u1091 \u1085 \u1082 \u1094 \u1080 \u1102  \u1085 \u1086 \u1084 \u1077 \u1088  \u1101 \u1090 \u1086 \u1075 \u1086  \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1072 , \u1085 \u1086 \u1084 \u1077 \u1088  \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1072  \u1079 \u1072 \u1076 \u1072 \u1090 \u1100  \u1075 \u1083 \u1086 \u1073 \u1072 \u1085 \u1086 \u1081  \u1087 \u1077 \u1088 \u1077 \u1084 \u1077 \u1085 \u1085 \u1086 \u1081  - \u1082 \u1086 \u1085 \u1089 \u1090 \u1072 \u1085 \u1090 \u1086 \u1081 \
+    ' colIndex - \uc0\u1079 \u1072 \u1076 \u1072 \u1077 \u1090 \u1089 \u1071  \u1075 \u1083 \u1086 \u1073 \u1072 \u1083 \u1100 \u1085 \u1086  \u1074 \u1085 \u1072 \u1095 \u1072 \u1083 \u1077  \u1084 \u1072 \u1082 \u1088 \u1086 \u1089 \u1072  \'91\u1086 \u1079 \u1076 \u1072 \u1085 \u1080 \u1077 _\u1082 \u1083 \u1102 \u1095 \u1072 ()\
+\
+    ' \uc0\u1039 \u1088 \u1086 \u1074 \u1077 \u1088 \u1080 \u1090 \u1100  \u1082 \u1086 \u1088 \u1088 \u1077 \u1082 \u1090 \u1085 \u1086 \u1089 \u1090 \u1100  \u1085 \u1086 \u1084 \u1077 \u1088 \u1072  \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1072 \
+    If colIndex < 1 Or colIndex > wsData.Columns.Count Then\
+        MsgBox "\uc0\u1036 \u1077 \u1082 \u1086 \u1088 \u1088 \u1077 \u1082 \u1090 \u1085 \u1099 \u1081  \u1085 \u1086 \u1084 \u1077 \u1088  \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1072 !", vbExclamation\
+        Exit Sub\
+    End If\
+    \
+    Dim firstDataRow As Range\
+    Set firstDataRow = wsData.Cells(1, colIndex)\
+\
+    Dim maxColumns As Long\
+    maxColumns = wsData.Cells(1, wsData.Columns.Count).End(xlToLeft).Column\
+\
+    Dim currentColumn As Range\
+    \
+    For Each currentColumn In wsData.Range(wsData.Cells(1, colIndex), wsData.Cells(1, maxColumns)).Cells\
+        Dim cell As Range\
+        Set cell = currentColumn\
+\
+        Dim value1 As String\
+        value1 = Trim(wsData.Cells(cell.Row, cell.Column + 0).Value)\
+\
+        Dim value2 As String\
+        value2 = Trim(wsData.Cells(cell.Row + 1, cell.Column + 0).Value)\
+\
+        Dim value3 As String\
+        value3 = Trim(wsData.Cells(cell.Row + 2, cell.Column + 0).Value)\
+\
+        If value1 <> "" Then\
+         \
+            Dim colNumber As Integer\
+            colNumber = FindColumnWithStrings(wsRegistration, value1, value2, value3)\
+            \
+            Dim arrayIndex As Integer\
+            arrayIndex = UBound(registrationColumns) + 1\
+            ReDim Preserve registrationColumns(arrayIndex)\
+            \
+            \
+            If colNumber > 0 Then\
+                wsData.Cells(cell.Row + 3, cell.Column + 0).Value = colNumber\
+                registrationColumns(arrayIndex) = colNumber\
+            Else\
+                wsData.Cells(cell.Row + 3, cell.Column + 0).Value = -1\
+                registrationColumns(arrayIndex) = -1\
+            End If\
+            \
+\
+        End If\
+\
+        'colIndex = colIndex + 1\
+    Next currentColumn\
+\
+\
+End Sub\
+Sub SortData(ws As Worksheet, firstRow As Long, lastRow As Long)\
+    ' ------------------------------------------------------------------\
+    '  Sub SortData(ws As Worksheet, firstRow As Long, lastRow As Long)\
+    '  Sort \uc0\u1057 heet ws from firstRow to lastRow by the first three columns\
+    ' ------------------------------------------------------------------\
+    \
+    Dim rngSort As Range\
+    ' \uc0\u1057 \u1086 \u1079 \u1076 \u1072 \u1077 \u1084  \u1076 \u1080 \u1072 \u1087 \u1072 \u1079 \u1086 \u1085  \u1085 \u1072  \u1083 \u1080 \u1089 \u1090 \u1077  ws\
+    Set rngSort = ws.Range(ws.Cells(firstRow, 1), _\
+                          ws.Cells(lastRow, ws.Columns.Count))\
+    \
+    With ws.Sort\
+        .SortFields.Clear\
+        ' 1st column \'96 \uc0\u1060 \u1072 \u1084 \u1080 \u1083 \u1080 \u1103 \
+        .SortFields.Add key:=ws.Cells(firstRow, 1), _\
+                        Order:=xlAscending, _\
+                        SortOn:=xlSortOnValues, _\
+                        DataOption:=xlSortNormal\
+        ' 2nd column \'96 \uc0\u1048 \u1084 \u1103 \
+        .SortFields.Add key:=ws.Cells(firstRow, 2), _\
+                        Order:=xlAscending, _\
+                        SortOn:=xlSortOnValues, _\
+                        DataOption:=xlSortNormal\
+        ' 3rd column \'96 \uc0\u1054 \u1090 \u1095 \u1077 \u1089 \u1090 \u1074 \u1086 \
+        .SortFields.Add key:=ws.Cells(firstRow, 2), _\
+                        Order:=xlAscending, _\
+                        SortOn:=xlSortOnValues, _\
+                        DataOption:=xlSortNormal\
+                        \
+        .SetRange rngSort\
+        .Header = xlNo                    ' data starts from firstRow \'96 no header row\
+        .MatchCase = False\
+        .Orientation = xlTopToBottom\
+        .SortMethod = xlPinYin\
+        .Apply\
+    End With\
+\
+End Sub\
+Sub CopyToData()\
+    ' \'91\uc0\u1086 \u1073 \u1080 \u1088 \u1072 \u1077 \u1090  \u1076 \u1072 \u1085 \u1085 \u1099 \u1077  \u1089  \u1085 \u1072 \u1073 \u1086 \u1088  \u1085 \u1077  \u1089 \u1084 \u1077 \u1078 \u1085 \u1099 \u1093  \u1071 \u1095 \u1077 \u1077 \u1082  (\u1082 \u1086 \u1083 \u1083 \u1077 \u1082 \u1094 \u1080 \u1071 ) \u1076 \u1083 \u1071  \u1082 \u1086 \u1087 \u1080 \u1088 \u1086 \u1074 \u1072 \u1085 \u1080 \u1071  \u1080  \u1074 \u1089 \u1090 \u1072 \u1074 \u1082 \u1080  \u1085 \u1072  \u1083 \u1080 \u1089 \u1090  \'84\u1072 \u1085 \u1085 \u1099 \u1077  - \u1085 \u1072  \u1074 \u1088 \u1077 \u1084 \u1071  \u1086 \u1090 \u1083 \u1072 \u1076 \u1082 \u1080  \u1074 \u1089 \u1090 \u1072 \u1074 \u1083 \u1071 \u1077 \u1090 \u1089 \u1071  \u1085 \u1072  \u1083 \u1080 \u1089 \u1090  _\u1086 \u1075 \u1080 \u1088 \u1086 \u1074 \u1072 \u1085 \u1080 \u1077 \
+    ' \uc0\u1092 \u1091 \u1085 \u1082 \u1094 \u1080 \u1071  \u1089 \u1086 \u1073 \u1080 \u1088 \u1072 \u1077 \u1090  \u1076 \u1080 \u1087 \u1072 \u1079 \u1086 \u1085  \u1085 \u1077  \u1089 \u1086 \u1089 \u1077 \u1076 \u1085 \u1080 \u1093  \u1071 \u1095 \u1077 \u1077 \u1082  \u1089  \u1085 \u1086 \u1084 \u1077 \u1088 \u1072 \u1084 \u1080  \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1086 \u1074  \u1080 \u1079  \u1088 \u1072 \u1085 \u1077 \u1077  \u1086 \u1087 \u1088 \u1077 \u1076 \u1077 \u1083 \u1077 \u1085 \u1085 \u1086 \u1075 \u1086  \u1080  \u1079 \u1072 \u1087 \u1086 \u1083 \u1085 \u1077 \u1085 \u1085 \u1086 \u1075 \u1086  \u1084 \u1072 \u1089 \u1089 \u1080 \u1074 \u1072 \
+    ' ------------------------------------------------------------------\
+    '  Sub CopyToData\
+    '  Copies data from \uc0\u1056 \u1077 \u1075 \u1080 \u1089 \u1090 \u1088 \u1072 \u1094 \u1080 \u1103  to \u1044 \u1072 \u1085 \u1085 \u1099 \u1077 , then sorts by columns 1-3\
+    ' ------------------------------------------------------------------\
+    \
+    '----- 1.  Prepare collections & ranges ------------------------------------------------\
+    Dim uniqueKeys As Collection\
+    Dim cellValue As String\
+\
+    Dim rngData As Range ' \uc0\u1076 \u1080 \u1072 \u1087 \u1072 \u1079 \u1086 \u1085  \u1071 \u1095 \u1077 \u1077 \u1082  \u1089  \u1076 \u1072 \u1085 \u1085 \u1099 \u1084 \u1080  \u1086 \u1073  \u1091 \u1095 \u1072 \u1089 \u1090 \u1085 \u1080 \u1082 \u1072 \u1093 \
+    Dim rngDataServ As Range ' \uc0\u1076 \u1080 \u1072 \u1087 \u1072 \u1079 \u1086 \u1085  \u1071 \u1095 \u1077 \u1077 \u1082  \u1089  \u1076 \u1072 \u1085 \u1085 \u1099 \u1084 \u1080  \u1086 \u1073  \u1091 \u1095 \u1072 \u1089 \u1090 \u1080 \u1080  \u1074  \u1089 \u1083 \u1091 \u1078 \u1077 \u1085 \u1080 \u1071 \u1093 \
+\
+    Dim lastRowLog As Long\
+    Dim lastDataRow As Long\
+    lastRowLog = wsLog.Cells(wsLog.Rows.Count, 1).End(xlUp).Row + 1\
+    \
+    ' \uc0\u1055 \u1088 \u1086 \u1074 \u1077 \u1088 \u1082 \u1072  \u1084 \u1072 \u1089 \u1089 \u1080 \u1074 \u1072  (\u1076 \u1086 \u1083 \u1078 \u1077 \u1085  \u1073 \u1099 \u1090 \u1100  \u1087 \u1088 \u1077 \u1076 \u1074 \u1072 \u1088 \u1080 \u1090 \u1077 \u1083 \u1100 \u1085 \u1086  \u1079 \u1072 \u1087 \u1086 \u1083 \u1085 \u1077 \u1085 )\
+    ' \uc0\u1079 \u1072 \u1087 \u1080 \u1089 \u1100  \u1086 \u1096 \u1080 \u1073 \u1082 \u1080  \u1074  Log \u1083 \u1080 \u1089 \u1090  \u1080  \u1074 \u1099 \u1093 \u1086 \u1076  \u1087 \u1088 \u1080  \u1087 \u1091 \u1089 \u1090 \u1086 \u1084  \u1084 \u1072 \u1089 \u1089 \u1080 \u1074 \u1077 \
+    If UBound(registrationColumns) < 0 Then\
+        wsLog.Cells(lastRowLog, 1).Value = "FormRangeAndCopyToLogging:"\
+        wsLog.Cells(lastRowLog, 1).Value = "\uc0\u1034 \u1072 \u1089 \u1089 \u1080 \u1074  \u1087 \u1091 \u1089 \u1090 . \u1036 \u1077 \u1090  \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1086 \u1074  \u1076 \u1083 \u1071  \u1086 \u1073 \u1088 \u1072 \u1073 \u1086 \u1090 \u1082 \u1080 ."\
+        Exit Sub\
+    End If\
+    \
+    ' \uc0\u1053 \u1072 \u1081 \u1090 \u1080  \u1087 \u1086 \u1089 \u1083 \u1077 \u1076 \u1085 \u1102 \u1102  \u1089 \u1090 \u1088 \u1086 \u1082 \u1091  \u1089  \u1076 \u1072 \u1085 \u1085 \u1099 \u1084 \u1080  \u1085 \u1072  \u1083 \u1080 \u1089 \u1090 \u1077  "\u1106 \u1077 \u1075 \u1080 \u1089 \u1090 \u1088 \u1072 \u1094 \u1080 \u1071 "\
+    '----- 2.  Find last row in \uc0\u1056 \u1077 \u1075 \u1080 \u1089 \u1090 \u1088 \u1072 \u1094 \u1080 \u1103  ------------------------------------------------\
+    Dim lastRowReg As Long\
+    lastRowReg = wsRegistration.Cells(wsRegistration.Rows.Count, 1).End(xlUp).Row\
+    \
+    lastRowLog = lastRowLog + 1\
+    wsLog.Cells(lastRowLog, 1).Value = "lastRow in wsRegistration.Cells = " & lastRowReg\
+    lastRowLog = lastRowLog + 1\
+\
+    '------------------------------------------------\
+    ' \uc0\u1092 \u1086 \u1088 \u1084 \u1080 \u1088 \u1086 \u1074 \u1072 \u1085 \u1080 \u1077  \u1079 \u1085 \u1072 \u1095 \u1077 \u1085 \u1080 \u1077  "\u1082 \u1083 \u1102 \u1095  \u1089 \u1090 \u1088 \u1086 \u1082 \u1080 " \u1085 \u1072  \u1083 \u1080 \u1089 \u1090 \u1077  \u1106 \u1077 \u1075 \u1080 \u1089 \u1090 \u1088 \u1072 \u1094 \u1080 \u1071 \
+    ' \uc0\u1080  \u1082 \u1086 \u1087 \u1080 \u1088 \u1086 \u1074 \u1072 \u1085 \u1080 \u1077  \u1076 \u1072 \u1085 \u1085 \u1099 \u1093  \u1091 \u1095 \u1072 \u1089 \u1090 \u1085 \u1080 \u1082 \u1086 \u1074  \u1080  "\u1082 \u1083 \u1102 \u1095  \u1089 \u1090 \u1088 \u1086 \u1082 \u1080 " \u1085 \u1072  _\u1080 \u1089 \u1090  \'84\u1072 \u1085 \u1085 \u1099 \u1077 \
+    \
+    ' \uc0\u1050 \u1086 \u1083 \u1083 \u1077 \u1082 \u1094 \u1080 \u1103  \u1091 \u1085 \u1080 \u1082 \u1072 \u1083 \u1100 \u1085 \u1099 \u1093  \u1082 \u1083 \u1102 \u1095 \u1077 \u1081  \u1079 \u1072 \u1087 \u1080 \u1089 \u1099 \u1074 \u1072 \u1077 \u1084 \u1099 \u1093  \u1074  \u1089 \u1090 \u1086 \u1083 \u1073 \u1077 \u1094  ColmnIndexKey\
+    '------ 3.  Build unique key and check for duplicates ----------------------------------\
+    Set uniqueKeys = New Collection\
+    uniqueKeys.Add "0", "0" '\uc0\u1076 \u1086 \u1073 \u1072 \u1074 \u1083 \u1103 \u1077 \u1084  1\u1081  \u1101 \u1083 \u1077 \u1084 \u1077 \u1085 \u1090  \u1082 \u1086 \u1083 \u1083 \u1077 \u1082 \u1094 \u1080 \u1080 , \u1082 \u1086 \u1090 \u1086 \u1088 \u1099 \u1081  \u1085 \u1077  \u1073 \u1091 \u1076 \u1077 \u1090  \u1080 \u1089 \u1087 \u1086 \u1083 \u1100 \u1079 \u1086 \u1074 \u1072 \u1090 \u1100 \u1089 \u1103  \u1080  \u1085 \u1077  \u1074 \u1089 \u1090 \u1088 \u1077 \u1095 \u1072 \u1077 \u1090 \u1089 \u1103  \u1089 \u1088 \u1077 \u1076 \u1080  \u1082 \u1083 \u1102 \u1095 \u1077 \u1081  \u1089 \u1090 \u1088 \u1086 \u1082 \u1080 \
+\
+    '\uc0\u1055 \u1088 \u1086 \u1093 \u1086 \u1076  \u1087 \u1086  \u1082 \u1072 \u1078 \u1076 \u1086 \u1081  \u1089 \u1090 \u1088 \u1086 \u1082 \u1077  \u1086 \u1090  \u1087 \u1086 \u1089 \u1083 \u1077 \u1076 \u1085 \u1077 \u1081  \u1076 \u1086  \u1087 \u1077 \u1088 \u1074 \u1086 \u1081 \
+    For i = lastRowReg To 2 Step -1\
+        '\uc0\u1059 \u1076 \u1072 \u1083 \u1080 \u1090 \u1100  \u1074 \u1089 \u1077  \u1085 \u1077 \u1094 \u1080 \u1092 \u1088 \u1086 \u1074 \u1099 \u1077  \u1089 \u1080 \u1084 \u1074 \u1086 \u1083 \u1099  \u1080 \u1079  \u1071 \u1095 \u1077 \u1081 \u1082 \u1080  \u1074  \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1077  J "\u1042 \u1072 \u1096  \u1085 \u1086 \u1084 \u1077 \u1088  \u1090 \u1077 \u1083 \u1077 \u1092 \u1086 \u1085 \u1072  \u1076 \u1083 \u1103  \u1089 \u1074 \u1103 \u1079 \u1080 "\
+        '--- 3a.  Clean the phone number \'96 keep only digits -------------------------------\
+        \
+        Dim cleanedValue As String\
+        cleanedValue = ""\
+        ' \uc0\u1055 \u1077 \u1088 \u1077 \u1073 \u1086 \u1088  \u1082 \u1072 \u1078 \u1076 \u1086 \u1075 \u1086  \u1089 \u1080 \u1084 \u1074 \u1086 \u1083 \u1072  \u1074  \u1089 \u1090 \u1088 \u1086 \u1082 \u1080  \u1089  \u1085 \u1086 \u1084 \u1077 \u1088 \u1086 \u1084  \u1090 \u1077 \u1083 \u1077 \u1092 \u1086 \u1085 \u1072 \
+        Dim charPosition As Integer\
+        For charPosition = 1 To Len(wsRegistration.Cells(i, ColmnIndexPhone).Value)\
+            Dim char As String\
+            char = Mid(wsRegistration.Cells(i, ColmnIndexPhone).Value, charPosition, 1)\
+            ' \uc0\u1055 \u1088 \u1086 \u1074 \u1077 \u1088 \u1082 \u1072 , \u1071 \u1074 \u1083 \u1071 \u1077 \u1090 \u1089 \u1071  \u1083 \u1080  \u1089 \u1080 \u1084 \u1074 \u1086 \u1083  \u1094 \u1080 \u1092 \u1088 \u1086 \u1074 \u1099 \u1084 \
+            If IsNumeric(char) Then\
+                ' \uc0\u1044 \u1086 \u1073 \u1072 \u1074 \u1083 \u1077 \u1085 \u1080 \u1077  \u1094 \u1080 \u1092 \u1088 \u1086 \u1074 \u1086 \u1075 \u1086  \u1089 \u1080 \u1084 \u1074 \u1086 \u1083 \u1072  \u1074  \u1085 \u1086 \u1074 \u1091 \u1102  \u1089 \u1090 \u1088 \u1086 \u1082 \u1091 \
+                cleanedValue = cleanedValue & char\
+            End If\
+        Next charPosition\
+        \
+        '!!!  \uc0\u1076 \u1086 \u1073 \u1072 \u1074 \u1080 \u1090 \u1100  \u1091 \u1076 \u1072 \u1083 \u1077 \u1085 \u1080 \u1077  \u1087 \u1088 \u1086 \u1073 \u1077 \u1083 \u1086 \u1074  \u1080 \u1079  \u1079 \u1085 \u1072 \u1095 \u1077 \u1085 \u1080 \u1081  \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1086 \u1074  \'94\'80\u1035 \
+        \
+        '\'91\uc0\u1086 \u1077 \u1076 \u1080 \u1085 \u1080 \u1090 \u1077  \u1079 \u1085 \u1072 \u1095 \u1077 \u1085 \u1080 \u1071  \u1080 \u1079  \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1086 \u1074  \'94\u1072 \u1084 \u1080 \u1083 \u1080 \u1071 , \'80\u1084 \u1071 , \u1035 \u1090 \u1095 \u1077 \u1089 \u1090 \u1074 \u1086  \u1080  \u1086 \u1095 \u1080 \u1097 \u1077 \u1085 \u1085 \u1099 \u1081  \u1036 \u1086 \u1084 \u1077 \u1088  \u1090 \u1077 \u1083 \u1077 \u1092 \u1086 \u1085 \u1072 \
+        ' \uc0\u1080  \u1079 \u1072 \u1087 \u1080 \u1089 \u1072 \u1090 \u1100  \u1074  \u1089 \u1090 \u1086 \u1083 \u1073 \u1077 \u1094  "\u1082 \u1083 \u1102 \u1095  \u1089 \u1090 \u1088 \u1086 \u1082 \u1080 "\
+        'wsLog.Cells(lastRowLog, 1).Value = "ColmnIndexFamilia = " & ColmnIndexFamilia\
+        'lastRowLog = lastRowLog + 1\
+        'wsLog.Cells(lastRowLog, 1).Value = "ColmnIndexName = " & ColmnIndexName\
+        'lastRowLog = lastRowLog + 1\
+        'wsLog.Cells(lastRowLog, 1).Value = "ColmnIndexKey = " & ColmnIndexKey\
+        'lastRowLog = lastRowLog + 1\
+        \
+        '--- 3b.  Compose the key (\uc0\u1060 \u1072 \u1084 \u1080 \u1083 \u1080 \u1103 ;\u1048 \u1084 \u1103 ;\u1054 \u1090 \u1095 \u1077 \u1089 \u1090 \u1074 \u1086 ;\u1053 \u1086 \u1084 \u1077 \u1088 )\
+        cellValue = wsRegistration.Cells(i, ColmnIndexFamilia).Value & ";" _\
+                                            & wsRegistration.Cells(i, ColmnIndexName).Value & ";" _\
+                                            & wsRegistration.Cells(i, ColmnIndexName2).Value & ";" _\
+                                            & cleanedValue\
+        wsRegistration.Cells(i, ColmnIndexKey).Value = cellValue\
+\
+        '--- 3c.  Write key; check for duplicates -----------------------------------\
+        On Error Resume Next\
+        uniqueKeys.Add cellValue, cellValue\
+        If Err.Number = 0 Then\
+            '\'85\uc0\u1089 \u1083 \u1080  \u1086 \u1096 \u1080 \u1073 \u1082 \u1080  \u1085 \u1077 \u1090 , \u1079 \u1085 \u1072 \u1095 \u1080 \u1090 , \u1079 \u1085 \u1072 \u1095 \u1077 \u1085 \u1080 \u1077  \u1085 \u1077  \u1089 \u1091 \u1097 \u1077 \u1089 \u1090 \u1074 \u1091 \u1077 \u1090 , \u1087 \u1086 \u1101 \u1090 \u1086 \u1084 \u1091  \u1091 \u1089 \u1090 \u1072 \u1085 \u1086 \u1074 \u1080 \u1090 \u1077  1 \u1074  \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1077  COLUMN_CHECK\
+            wsRegistration.Cells(i, ColmnIndexCheck).Value = 1\
+        Else\
+            '\'85\uc0\u1089 \u1083 \u1080  \u1077 \u1089 \u1090 \u1100  \u1086 \u1096 \u1080 \u1073 \u1082 \u1072 , \u1079 \u1085 \u1072 \u1095 \u1080 \u1090 , \u1079 \u1085 \u1072 \u1095 \u1077 \u1085 \u1080 \u1077  \u1091 \u1078 \u1077  \u1089 \u1091 \u1097 \u1077 \u1089 \u1090 \u1074 \u1091 \u1077 \u1090 , \u1087 \u1086 \u1101 \u1090 \u1086 \u1084 \u1091  \u1091 \u1089 \u1090 \u1072 \u1085 \u1086 \u1074 \u1080 \u1090 \u1077  0 \u1074  \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1077  COLUMN_CHECK\
+            wsRegistration.Cells(i, ColmnIndexCheck).Value = 0\
+            \
+            wsLog.Cells(lastRowLog, 1).Value = "wsRegistration, \uc0\u1089 \u1090 \u1088 \u1086 \u1082 \u1072  " & i & " \u1076 \u1091 \u1073 \u1083 \u1100 , key = " & cellValue\
+            lastRowLog = lastRowLog + 1\
+            Err.Clear\
+        End If\
+        On Error GoTo 0\
+    Next i\
+    ' _\uc0\u1072 \u1074 \u1077 \u1088 \u1096 \u1077 \u1085 \u1080 \u1077  \u1094 \u1080 \u1082 \u1083 \u1072  \u1095 \u1090 \u1077 \u1085 \u1080 \u1071  \u1089 \u1090 \u1088 \u1086 \u1082  \u1083 \u1080 \u1089 \u1090 \u1072  \u1106 \u1077 \u1075 \u1080 \u1089 \u1090 \u1088 \u1072 \u1094 \u1080 \u1071  \u1080  \u1079 \u1072 \u1087 \u1080 \u1089 \u1100  \u1074  \u1089 \u1090 \u1086 \u1083 \u1073 \u1077 \u1094   COLUMN_KEY ("\u1082 \u1083 \u1102 \u1095 -\u1089 \u1090 \u1088 \u1086 \u1082 \u1072 ") \u1079 \u1085 \u1072 \u1095 \u1072 \u1085 \u1080 \u1071  \u1082 \u1083 \u1102 \u1095 \u1072 \
+    ' \uc0\u1080  \u1091 \u1089 \u1090 \u1072 \u1085 \u1086 \u1074 \u1083 \u1077 \u1085 \u1080 \u1071  \u1087 \u1088 \u1080 \u1079 \u1085 \u1072 \u1082 \u1072  \u1087 \u1086 \u1089 \u1083 \u1077 \u1076 \u1085 \u1077 \u1081  \u1079 \u1072 \u1087 \u1080 \u1089 \u1080  \u1087 \u1088 \u1080  \u1085 \u1072 \u1083 \u1080 \u1095 \u1080 \u1080  \u1076 \u1091 \u1073 \u1083 \u1077 \u1081 \
+    '================================================\
+\
+    '------------------------------------------------\
+    '\'94\uc0\u1086 \u1088 \u1084 \u1080 \u1088 \u1074 \u1086 \u1072 \u1085 \u1080 \u1077  \u1076 \u1080 \u1072 \u1087 \u1087 \u1072 \u1079 \u1086 \u1085 \u1072  \u1071 \u1095 \u1077 \u1077 \u1082  \u1083 \u1080 \u1089 \u1090 \u1072  \u1106 \u1077 \u1075 \u1080 \u1089 \u1090 \u1088 \u1072 \u1094 \u1080 \u1071  \u1089  \u1076 \u1072 \u1085 \u1085 \u1099 \u1084 \u1080  \u1086 \u1073  \u1091 \u1095 \u1072 \u1089 \u1090 \u1085 \u1080 \u1082 \u1072 \u1093  (\u1080  \u1087 \u1086  \u1074 \u1099 \u1073 \u1086 \u1088 \u1091  \u1089 \u1084 \u1077 \u1085  \u1089 \u1083 \u1091 \u1078 \u1077 \u1085 \u1080 \u1081 )\
+    ' \uc0\u1076 \u1083 \u1071  \u1082 \u1086 \u1087 \u1080 \u1088 \u1086 \u1074 \u1072 \u1085 \u1080 \u1071  \u1085 \u1072  \u1083 \u1080 \u1089 \u1090  \'84\u1072 \u1085 \u1085 \u1099 \u1077 \
+    \
+    ' \'91\uc0\u1086 \u1073 \u1088 \u1072 \u1090 \u1100  \u1076 \u1072 \u1085 \u1085 \u1099 \u1077  \u1076 \u1083 \u1071  \u1089 \u1090 \u1088 \u1086 \u1082  \u1089  COLUMN_ACCOUNT = 1 "\'93\u1095 \u1080 \u1090 \u1099 \u1074 \u1072 \u1090 \u1100  \u1088 \u1077 \u1075 \u1080 \u1089 \u1090 \u1088 \u1072 \u1094 \u1080 \u1102  (=1) \u1080 \u1083 \u1080  \u1085 \u1077 \u1090  (=0) - \u1088 \u1091 \u1095 \u1085 \u1072 \u1071  \u1082 \u1086 \u1088 \u1088 \u1077 \u1090 \u1080 \u1088 \u1086 \u1074 \u1082 \u1072  \u1087 \u1086 \u1089 \u1083 \u1077  \u1072 \u1074 \u1090 \u1086 \u1087 \u1088 \u1086 \u1074 \u1077 \u1088 \u1082 \u1080  \u1076 \u1091 \u1073 \u1083 \u1077 \u1081 "\
+    Set rngData = Nothing\
+    Set rngDataServ = Nothing\
+\
+    '----- 4.  Build a UNION range that contains all needed columns\
+    '     (Familia, \uc0\u1048 \u1084 \u1103 , \u1054 \u1090 \u1095 \u1077 \u1089 \u1090 \u1074 \u1086 , \u1058 \u1077 \u1083 \u1077 \u1092 \u1086 \u1085 , Key, Account)\
+    For i = 2 To lastRowReg\
+        If wsRegistration.Cells(i, ColmnIndexAccount).Value = 1 Then\
+        \
+            Dim rngCombined As Range\
+            Set rngCombined = Union(wsRegistration.Cells(i, ColmnIndexFamilia), wsRegistration.Cells(i, ColmnIndexName), _\
+                                    wsRegistration.Cells(i, ColmnIndexName2), wsRegistration.Cells(i, ColmnIndexPhone), _\
+                                    wsRegistration.Cells(i, ColmnIndexKey), wsRegistration.Cells(i, ColmnIndexAccount))\
+            \
+            If rngData Is Nothing Then\
+                Set rngData = rngCombined\
+            Else\
+                Set rngData = Union(rngData, rngCombined)\
+            End If\
+        End If\
+    Next i\
+    \
+    ' \uc0\u1033 \u1086 \u1087 \u1080 \u1088 \u1086 \u1074 \u1072 \u1085 \u1080 \u1077  \u1080  \u1074 \u1089 \u1090 \u1072 \u1074 \u1082 \u1072  \u1076 \u1072 \u1085 \u1085 \u1099 \u1093 \
+    '----- 5.  Copy union to \uc0\u1044 \u1072 \u1085 \u1085 \u1099 \u1077  -----------------------------------------------\
+    If Not rngData Is Nothing Then\
+        rngData.Copy\
+        wsData.Cells(FIRST_ROW_DATASHEET_FOR_RECORDS, 1).PasteSpecial xlPasteValues\
+        Application.CutCopyMode = False\
+    End If\
+    \
+    ' \'91\uc0\u1086 \u1088 \u1090 \u1080 \u1088 \u1086 \u1074 \u1072 \u1090 \u1100  \u1087 \u1077 \u1088 \u1074 \u1099 \u1077  3 \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1072  \u1074  \u1072 \u1083 \u1092 \u1072 \u1074 \u1080 \u1090 \u1085 \u1086 \u1084  \u1087 \u1086 \u1088 \u1071 \u1076 \u1082 \u1077 \
+    ' \uc0\u1086 \u1087 \u1088 \u1077 \u1076 \u1077 \u1083 \u1077 \u1085 \u1080 \u1077  \u1087 \u1086 \u1089 \u1083 \u1077 \u1076 \u1085 \u1077 \u1081  \u1085 \u1077  \u1087 \u1091 \u1089 \u1090 \u1086 \u1081  \u1089 \u1090 \u1088 \u1086 \u1082 \u1080  \u1087 \u1086  \u1071 \u1095 \u1077 \u1081 \u1082 \u1072 \u1084  1\u1075 \u1086  \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1072 \
+    'lastDataRow = wsData.Cells(wsData.Rows.Count, 1).End(xlUp).Row\
+    \
+    ' \uc0\u1086 \u1087 \u1088 \u1077 \u1076 \u1077 \u1083 \u1080 \u1090 \u1100  \u1082 \u1086 \u1083 \u1080 \u1095 \u1077 \u1089 \u1090 \u1074 \u1086  \u1089 \u1090 \u1088 \u1086 \u1082  \u1089 \u1082 \u1086 \u1087 \u1080 \u1088 \u1086 \u1074 \u1072 \u1085 \u1085 \u1086 \u1075 \u1086  \u1080 \u1072 \u1087 \u1072 \u1079 \u1086 \u1085 \u1072  \u1080  \u1086 \u1087 \u1088 \u1077 \u1076 \u1077 \u1083 \u1080 \u1090 \u1100  \u1087 \u1086 \u1089 \u1083 \u1077 \u1076 \u1085 \u1102  \u1089 \u1090 \u1088 \u1086 \u1082 \u1091  \u1083 \u1080 \u1089 \u1090 \u1072  \u1089  \u1101 \u1090 \u1080 \u1084  \u1076 \u1080 \u1072 \u1087 \u1072 \u1079 \u1086 \u1085 \u1086 \u1084 \
+     '----- 6.  Determine last row after paste ------------------------------------\
+    lastDataRow = 0\
+    If Not rngData Is Nothing Then\
+        lastDataRow = rngData.Rows.Count\
+    End If\
+    \
+    '---- log\
+    wsLog.Cells(lastRowLog, 1).Value = "\uc0\u1033 \u1086 \u1083 \u1080 \u1095 \u1077 \u1089 \u1090 \u1074 \u1086  \u1089 \u1090 \u1088 \u1086 \u1082  \u1076 \u1080 \u1072 \u1087 \u1087 \u1072 \u1079 \u1086 \u1085 \u1072  \u1082 \u1086 \u1087 \u1080 \u1088 \u1074 \u1086 \u1072 \u1085 \u1080 \u1071  (\u1076 \u1072 \u1085 \u1085 \u1099 \u1077  \u1086 \u1073  \u1091 \u1095 \u1072 \u1089 \u1090 \u1085 \u1080 \u1082 \u1072 \u1093  \u1089  \u1083 \u1080 \u1089 \u1090 \u1072  \u1106 \u1077 \u1075 \u1080 \u1089 \u1090 \u1088 \u1072 \u1094 \u1080 \u1071 )"\
+    wsLog.Cells(lastRowLog, 3).Value = lastDataRow\
+    '---- log ---\
+    \
+    lastDataRow = lastDataRow + 4\
+    'With wsData\
+    '    If lastDataRow >= 5 Then\
+    '        .Range(.Cells(5, 1), .Cells(lastDataRow, 6)).Sort _\
+    '            Key1:=.Range(.Cells(2, 1), .Cells(lastDataRow, 1)), _\
+    '            Order1:=xlAscending, _\
+    '            Key2:=.Range(.Cells(2, 2), .Cells(lastDataRow, 2)), _\
+    '            Order2:=xlAscending, _\
+    '            Key3:=.Range(.Cells(2, 3), .Cells(lastDataRow, 3)), _\
+    '            Order3:=xlAscending\
+    '    End If\
+    'End With\
+    \
+    wsLog.Cells(lastRowLog, 1).Value = "ColmnIndexFamilia"\
+    wsLog.Cells(lastRowLog, 2).Value = ColmnIndexFamilia\
+\
+    wsLog.Cells(lastRowLog + 1, 1).Value = "ColmnIndexName"\
+    wsLog.Cells(lastRowLog + 1, 2).Value = ColmnIndexName\
+    \
+    wsLog.Cells(lastRowLog + 2, 1).Value = "ColmnIndexName2"\
+    wsLog.Cells(lastRowLog + 2, 2).Value = ColmnIndexName2\
+    \
+    wsLog.Cells(lastRowLog + 3, 1).Value = "ColmnIndexPhone"\
+    wsLog.Cells(lastRowLog + 3, 2).Value = ColmnIndexPhone\
+    \
+    wsLog.Cells(lastRowLog + 4, 1).Value = "ColmnIndexKey"\
+    wsLog.Cells(lastRowLog + 4, 2).Value = ColmnIndexKey\
+    \
+    wsLog.Cells(lastRowLog + 5, 1).Value = "ColmnIndexCheck"\
+    wsLog.Cells(lastRowLog + 5, 2).Value = ColmnIndexCheck\
+    \
+    wsLog.Cells(lastRowLog + 6, 1).Value = "ColmnIndexAccount"\
+    wsLog.Cells(lastRowLog + 6, 2).Value = ColmnIndexAccount\
+    lastRowLog = lastRowLog + 7\
+\
+\
+    \
+    \
+    ' \uc0\u1054 \u1073 \u1088 \u1072 \u1073 \u1086 \u1090 \u1082 \u1072  \u1089 \u1090 \u1088 \u1086 \u1082  \u1083 \u1080 \u1089 \u1090 \u1072  \u1056 \u1077 \u1075 \u1080 \u1089 \u1090 \u1088 \u1072 \u1094 \u1080 \u1071  \u1089  2 \u1087 \u1086  \u1087 \u1086 \u1089 \u1083 \u1077 \u1076 \u1085 \u1102 \u1102  \u1089 \u1090 \u1088 \u1086 \u1082 \u1091 \
+    lastDataRow = FIRST_ROW_DATASHEET_FOR_RECORDS\
+    For rowNumber = 2 To lastRowReg ' 2 \uc0\u1074 \u1099 \u1085 \u1077 \u1089 \u1090 \u1080  \u1074  \u1075 \u1083 \u1086 \u1073 \u1072 \u1083 \u1100 \u1085 \u1091 \u1102  \u1087 \u1077 \u1088 \u1077 \u1084 \u1077 \u1085 \u1085 \u1091 \u1102  - \u1079 \u1072 \u1076 \u1072 \u1074 \u1072 \u1077 \u1084 \u1099 \u1081  \u1087 \u1072 \u1088 \u1072 \u1084 \u1077 \u1090 \u1088 \
+        ' \uc0\u1055 \u1088 \u1086 \u1074 \u1077 \u1088 \u1080 \u1090 \u1100  \u1079 \u1085 \u1072 \u1095 \u1077 \u1085 \u1080 \u1077  \u1074   \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1077  ColmnIndexAccount\
+        If wsRegistration.Cells(rowNumber, ColmnIndexAccount).Value = 1 Then\
+            Dim colNumber As Long\
+            \
+            ' -- log\
+            wsLog.Cells(lastRowLog, 1).Value = wsRegistration.Cells(rowNumber, ColmnIndexKey).Value\
+            ' --log --\
+            \
+            For colNumber = 2 To UBound(registrationColumns)\
+                If wsRegistration.Cells(rowNumber, registrationColumns(colNumber)) <> "" Then\
+                    wsData.Cells(lastDataRow, colIndex + colNumber - 2).Value = 1\
+                Else\
+                    wsData.Cells(lastDataRow, colIndex + colNumber - 2).Value = 0\
+                End If\
+            Next colNumber\
+            lastRowLog = lastRowLog + 1\
+            lastDataRow = lastDataRow + 1\
+        End If\
+    Next rowNumber\
+    '----- 7.  Sort by first three columns (\uc0\u1060 \u1072 \u1084 \u1080 \u1083 \u1080 \u1103 ;\u1048 \u1084 \u1103 ;\u1054 \u1090 \u1095 \u1077 \u1089 \u1090 \u1074 \u1086 ) ----------------\
+    Call SortData(wsData, FIRST_ROW_DATASHEET_FOR_RECORDS, lastDataRow)\
+    \
+End Sub\
+Sub ClearLoggingSheet()\
+    ' \uc0\u1086 \u1095 \u1080 \u1097 \u1072 \u1077 \u1090  \u1087 \u1086 \u1083 \u1085 \u1086 \u1089 \u1090 \u1100 \u1102  \u1086 \u1090  \u1079 \u1085 \u1072 \u1095 \u1072 \u1077 \u1085 \u1080 \u1081  \u1083 \u1080 \u1089 \u1090  _\u1086 \u1075 \u1080 \u1088 \u1086 \u1074 \u1085 \u1072 \u1080 \u1077 \
+    Dim wsLog As Worksheet\
+    Set wsLog = ThisWorkbook.Sheets(LOG_SHEET_NAME)\
+    \
+    ' \uc0\u1035 \u1095 \u1080 \u1089 \u1090 \u1080 \u1090 \u1100  \u1074 \u1089 \u1077  \u1079 \u1075 \u1072 \u1095 \u1077 \u1085 \u1080 \u1071  \u1085 \u1072  \u1083 \u1080 \u1089 \u1090 \u1077  "_\u1086 \u1075 \u1080 \u1088 \u1086 \u1074 \u1072 \u1085 \u1080 \u1077 "\
+    wsLog.Cells.ClearContents\
+    \
+    wsLog.Cells(1, 1).Value = "_\uc0\u1080 \u1089 \u1090  \u1086 \u1095 \u1080 \u1097 \u1077 \u1085 "\
+End Sub\
+\
+Sub ClearSheetData(ws As Worksheet)\
+    ' \uc0\u1035 \u1095 \u1080 \u1097 \u1072 \u1077 \u1090  \u1083 \u1080 \u1089 \u1090  (\u1087 \u1077 \u1088 \u1077 \u1076 \u1072 \u1077 \u1090 \u1089 \u1071  \u1089 \u1089 \u1099 \u1083 \u1082 \u1072  \u1085 \u1072  \u1082 \u1086 \u1085 \u1082 \u1088 \u1077 \u1090 \u1085 \u1099 \u1081  \u1083 \u1080 \u1089 \u1090 )\
+    ' \uc0\u1080 \u1089 \u1087 \u1086 \u1083 \u1100 \u1079 \u1091 \u1077 \u1090 \u1089 \u1071  \u1076 \u1083  \u1071 \u1086 \u1095 \u1080 \u1090 \u1082 \u1080  \u1079 \u1085 \u1072 \u1095 \u1072 \u1085 \u1080 \u1081  \u1089  \u1083 \u1080 \u1089 \u1090 \u1072  \'84\u1072 \u1085 \u1085 \u1099 \u1077  \u1089 \u1086  \u1089 \u1090 \u1088 \u1086 \u1082 \u1080 , \u1079 \u1072 \u1076 \u1072 \u1085 \u1086 \u1081  \u1074  \u1075 \u1083 \u1086 \u1073 \u1072 \u1083 \u1100 \u1085 \u1081 \u1086  \u1087 \u1077 \u1088 \u1077 \u1084 \u1077 \u1085 \u1085 \u1086 \u1081 \
+    ' FIRST_ROW_DATASHEET_FOR_RECORDS\
+    \
+    ' \uc0\u1035 \u1087 \u1088 \u1077 \u1076 \u1077 \u1083 \u1080 \u1090 \u1100  \u1087 \u1086 \u1089 \u1083 \u1077 \u1076 \u1085 \u1102 \u1102  \u1085 \u1077 \u1087 \u1091 \u1089 \u1090 \u1091 \u1102  \u1089 \u1090 \u1088 \u1086 \u1082 \u1091  \u1080  \u1087 \u1086 \u1089 \u1083 \u1077 \u1076 \u1085 \u1102 \u1102  \u1085 \u1077 \u1087 \u1091 \u1089 \u1090 \u1091 \u1102  \u1082 \u1086 \u1083 \u1086 \u1085 \u1082 \u1091  \u1085 \u1072  \u1083 \u1080 \u1089 \u1090 \u1077  "\'84\u1072 \u1085 \u1085 \u1099 \u1077 "\
+    Dim lastDataRow As Long\
+    lastDataRow = ws.Cells.Find("*", SearchOrder:=xlByRows, SearchDirection:=xlPrevious).Row\
+\
+    Dim lastCol As Long\
+    lastCol = ws.Cells.Find("*", SearchOrder:=xlByColumns, SearchDirection:=xlPrevious).Column\
+\
+    ' \uc0\u1035 \u1087 \u1088 \u1077 \u1076 \u1077 \u1083 \u1080 \u1090 \u1100  \u1076 \u1080 \u1072 \u1087 \u1072 \u1079 \u1086 \u1085  \u1086 \u1090  A5 \u1076 \u1086  \u1087 \u1086 \u1089 \u1083 \u1077 \u1076 \u1085 \u1077 \u1081  \u1085 \u1077 \u1087 \u1091 \u1089 \u1090 \u1086 \u1081  \u1071 \u1095 \u1077 \u1081 \u1082 \u1080 \
+    Dim dataRange As Range\
+    If lastDataRow > FIRST_ROW_DATASHEET_FOR_RECORDS Then\
+        Set dataRange = Range(Cells(FIRST_ROW_DATASHEET_FOR_RECORDS, 1), Cells(lastDataRow, lastCol))\
+    \
+        ' \uc0\u1035 \u1095 \u1080 \u1089 \u1090 \u1080 \u1090 \u1100  \u1076 \u1080 \u1072 \u1087 \u1072 \u1079 \u1086 \u1085  \u1086 \u1090  \u1079 \u1085 \u1072 \u1095 \u1077 \u1085 \u1080 \u1081  (\u1086 \u1089 \u1090 \u1072 \u1074 \u1080 \u1090 \u1100  \u1092 \u1086 \u1088 \u1084 \u1072 \u1090 \u1080 \u1088 \u1086 \u1074 \u1072 \u1085 \u1080 \u1077 )\
+        If Not dataRange Is Nothing Then\
+            dataRange.ClearContents\
+        End If\
+    End If\
+\
+End Sub\
+Sub Create_Key_and_Accept_collums()\
+    \
+\
+End Sub\
+'======================================================================\
+'  \uc0\u1055 \u1086 \u1076 \u1087 \u1088 \u1086 \u1094 \u1077 \u1076 \u1091 \u1088 \u1072  \'96 \u1075 \u1077 \u1085 \u1077 \u1088 \u1072 \u1094 \u1080 \u1103  \u1083 \u1080 \u1089 \u1090 \u1072  \'ab\u1057 \u1055 \u1048 \u1057 \u1054 \u1050  \u1044 \u1051 \u1071  \u1042 \u1057 \u1045 \u1061 \'bb \u1080 \u1079  \u1083 \u1080 \u1089 \u1090 \u1072  \'ab\u1044 \u1072 \u1085 \u1085 \u1099 \u1077 \'bb\
+'======================================================================\
+Sub GenerateScheduleForAll()\
+\
+    '--- \uc0\u1050 \u1086 \u1085 \u1089 \u1090 \u1072 \u1085 \u1090 \u1099  ---------------------------------------------\
+    Const OUT_SHEET        As String = "\uc0\u1057 \u1055 \u1048 \u1057 \u1054 \u1050  \u1044 \u1051 \u1071  \u1042 \u1057 \u1045 \u1061 "\
+    Const DAYS_TO_SHOW     As Long = 5                  '\uc0\u1082 \u1086 \u1083 -\u1074 \u1086  \u1076 \u1085 \u1077 \u1081 \
+    Const DATE_START       As Date = #7/15/2026#        '\uc0\u1087 \u1077 \u1088 \u1074 \u1099 \u1081  \u1076 \u1077 \u1085 \u1100 \
+    Const DATA_SHEET_NAME  As String = "\uc0\u1044 \u1072 \u1085 \u1085 \u1099 \u1077 "\
+    Const FIRST_ROW_DATA   As Long = 5                  '\uc0\u1089 \u1090 \u1072 \u1088 \u1090 \u1086 \u1074 \u1099 \u1077  \u1076 \u1072 \u1085 \u1085 \u1099 \u1077 \
+    Const COL_INDEX        As Long = 13                 '\uc0\u1084 -\u1081  \u1089 \u1090 \u1086 \u1083 \u1073 \u1077 \u1094  (\u1085 \u1072 \u1083 \u1080 \u1095 \u1080 \u1103  "1"/"0")\
+    Const HEADER_ROW      As Long = 1\
+    Const DATE_ROW        As Long = 2\
+    Const SHIFT_ROW       As Long = 3\
+\
+    Dim wsSrc   As Worksheet\
+    Dim wsDest  As Worksheet\
+    Dim lastRowSrc As Long, outRow As Long\
+    Dim lastColSrc As Long\
+\
+    '--- 1. \uc0\u1055 \u1086 \u1083 \u1091 \u1095 \u1072 \u1077 \u1084  \u1089 \u1089 \u1099 \u1083 \u1082 \u1080  -----------------------------------\
+    Set wsSrc = ThisWorkbook.Worksheets(DATA_SHEET_NAME)\
+\
+    On Error Resume Next\
+    Set wsDest = ThisWorkbook.Worksheets(OUT_SHEET)\
+    On Error GoTo 0\
+    If wsDest Is Nothing Then\
+        Set wsDest = ThisWorkbook.Worksheets.Add( _\
+                     After:=ThisWorkbook.Worksheets(ThisWorkbook.Worksheets.Count))\
+        wsDest.Name = OUT_SHEET\
+    End If\
+    wsDest.Cells.Clear\
+\
+    '--- 2. \uc0\u1042 \u1089 \u1090 \u1072 \u1074 \u1083 \u1103 \u1077 \u1084  \u1079 \u1072 \u1075 \u1086 \u1083 \u1086 \u1074 \u1082 \u1080  \u1074  \u1083 \u1080 \u1089 \u1090  \'ab\u1057 \u1055 \u1048 \u1057 \u1054 \u1050  \u1044 \u1051 \u1071  \u1042 \u1057 \u1045 \u1061 \'bb ----------\
+With wsDest\
+    .Cells(1, 1).Value = "\uc0\u1060 \u1072 \u1084 \u1080 \u1083 \u1080 \u1103 "\
+    .Cells(1, 2).Value = "\uc0\u1048 \u1084 \u1103 "\
+    .Cells(1, 3).Value = "\uc0\u1054 \u1090 \u1095 \u1077 \u1089 \u1090 \u1074 \u1086 "\
+    .Cells(1, 4).Value = "\uc0\u1058 \u1077 \u1083 \u1077 \u1092 \u1086 \u1085 "\
+\
+    Dim d, colDate As Long\
+    For d = 0 To DAYS_TO_SHOW - 1\
+        colDate = 5 + d * 2            '5, 7, 9, 11, 13\
+\
+        '1-\uc0\u1103  \u1089 \u1090 \u1088 \u1086 \u1082 \u1072  \'96 \u1076 \u1072 \u1090 \u1072  (\u1073 \u1091 \u1076 \u1077 \u1090  \u1086 \u1073 \u1098 \u1077 \u1076 \u1080 \u1085 \u1077 \u1085 \u1072 )\
+        .Cells(1, colDate).Value = Format(DATE_START + d, "dd mmmm")\
+\
+        '2-\uc0\u1103  \u1089 \u1090 \u1088 \u1086 \u1082 \u1072  \'96 \u1087 \u1086 \u1076 \u1087 \u1080 \u1089 \u1080  \'ab\u1057 \u1051 \u1059 \u1046 \u1045 \u1053 \u1048 \u1045 \'bb / \'ab\u1057 \u1052 \u1045 \u1053 \u1040 \'bb\
+        .Cells(2, colDate).Value = "\uc0\u1057 \u1051 \u1059 \u1046 \u1045 \u1053 \u1048 \u1045 "\
+        .Cells(2, colDate + 1).Value = "\uc0\u1057 \u1052 \u1045 \u1053 \u1040 "\
+\
+        '--- \uc0\u1054 \u1073 \u1098 \u1077 \u1076 \u1080 \u1085 \u1103 \u1077 \u1084  \u1103 \u1095 \u1077 \u1081 \u1082 \u1080 -\u1076 \u1072 \u1090 \u1091  (\u1095 \u1090 \u1086 \u1073 \u1099  \u1086 \u1085 \u1072  \u1087 \u1086 \u1082 \u1088 \u1099 \u1083 \u1072  \u1076 \u1074 \u1072  \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1072 )----\
+        With .Range(.Cells(1, colDate), .Cells(1, colDate + 1))\
+            .Merge\
+            .HorizontalAlignment = xlCenter          '\uc0\u1074 \u1099 \u1088 \u1072 \u1074 \u1085 \u1080 \u1074 \u1072 \u1085 \u1080 \u1077  \u1087 \u1086  \u1094 \u1077 \u1085 \u1090 \u1088 \u1091 \
+            .VerticalAlignment = xlCenter\
+        End With\
+    Next d\
+End With\
+\
+    outRow = 3       '\uc0\u1089 \u1090 \u1072 \u1088 \u1090 \u1086 \u1074 \u1099 \u1077  \u1089 \u1090 \u1088 \u1086 \u1082 \u1080  \u1089  F\u1048 \u1054 \
+\
+    '--- 3. \uc0\u1050 \u1072 \u1088 \u1090 \u1072  \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1086 \u1074  (colPos = Service, Date, Shift) ----------\
+    lastColSrc = wsSrc.Cells(1, wsSrc.Columns.Count).End(xlToLeft).Column\
+\
+    Dim colInfo() As Variant\
+    ReDim colInfo(COL_INDEX To lastColSrc, 1 To 3)    '1-\uc0\u1089 \u1090 \u1086 \u1083 \u1073 \u1077 \u1094  \'96 service, 2-date, 3-shift\
+\
+    Dim p As Long\
+    For p = COL_INDEX To lastColSrc\
+        colInfo(p, 1) = wsSrc.Cells(HEADER_ROW, p).Value\
+        colInfo(p, 2) = CDate(wsSrc.Cells(DATE_ROW, p).Value)\
+        colInfo(p, 3) = wsSrc.Cells(SHIFT_ROW, p).Value\
+    Next p\
+\
+    '--- 4. \uc0\u1057 \u1083 \u1086 \u1074 \u1072 \u1088 \u1100  \'ab\u1076 \u1072 \u1090 \u1072  > \u1089 \u1087 \u1080 \u1089 \u1086 \u1082  \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1086 \u1074 \'bb -----------------------\
+    Dim dateDict As Object          'Dictionary\
+    Dim key As Variant\
+    Dim segColl As New Collection   '\uc0\u1084 \u1077 \u1089 \u1090 \u1086  \u1076 \u1083 \u1103  \u1086 \u1076 \u1085 \u1086 \u1081  \u1082 \u1086 \u1083 \u1083 \u1077 \u1082 \u1094 \u1080 \u1080 \
+\
+    Set dateDict = CreateObject("Scripting.Dictionary")\
+    For p = COL_INDEX To lastColSrc\
+        key = Format(colInfo(p, 2), "dd.mm.yyyy")\
+        If Not dateDict.Exists(key) Then          '\uc0\u1089 \u1086 \u1079 \u1076 \u1072 \u1105 \u1084  \u1085 \u1086 \u1074 \u1099 \u1081  \u1089 \u1087 \u1080 \u1089 \u1086 \u1082  \u1082 \u1086 \u1083 \u1086 \u1085 \u1086 \u1082 \
+            dateDict.Add key, New Collection\
+        End If\
+        dateDict(key).Add p\
+    Next p\
+\
+    '--- 5. \uc0\u1059 \u1085 \u1080 \u1082 \u1072 \u1083 \u1100 \u1085 \u1099 \u1077  \u1076 \u1072 \u1090 \u1099  (\u1086 \u1090 \u1089 \u1086 \u1088 \u1090 \u1080 \u1088 \u1086 \u1074 \u1072 \u1085 \u1085 \u1099 \u1077 ) ----------------------\
+    Dim uniqDates() As Variant\
+    uniqDates = dateDict.Keys\
+    Call QuickSortDates(uniqDates, LBound(uniqDates), UBound(uniqDates))\
+\
+    '--- 6. \uc0\u1055 \u1088 \u1086 \u1093 \u1086 \u1076 \u1080 \u1084  \u1087 \u1086  \u1091 \u1095 \u1072 \u1089 \u1090 \u1085 \u1080 \u1082 \u1072 \u1084  ---------------------------------\
+    lastRowSrc = wsSrc.Cells(wsSrc.Rows.Count, 1).End(xlUp).Row\
+\
+    Dim i As Long, svcCol As Long\
+    Dim found As Boolean\
+    Dim curDateKey As Variant\
+    Dim svcIdx As Long\
+    Dim svcName As String, shiftName As String\
+    Dim colDateOut As Long\
+\
+    For i = FIRST_ROW_DATA To lastRowSrc\
+        Dim surname As String:    surname = wsSrc.Cells(i, 1).Value\
+        Dim name_ As String:      name_ = wsSrc.Cells(i, 2).Value\
+        Dim patronymic As String: patronymic = wsSrc.Cells(i, 3).Value\
+        Dim phone As String:      phone = wsSrc.Cells(i, 4).Value\
+\
+        '--- \uc0\u1055 \u1088 \u1086 \u1074 \u1077 \u1088 \u1082 \u1072  \u1085 \u1072 \u1083 \u1080 \u1095 \u1080 \u1103  \u1093 \u1086 \u1090 \u1103  \u1073 \u1099  \u1086 \u1076 \u1085 \u1086 \u1081  \u1091 \u1089 \u1083 \u1091 \u1075 \u1080 \
+        found = False\
+        For svcCol = COL_INDEX To lastColSrc\
+            If wsSrc.Cells(i, svcCol).Value = 1 Then\
+                found = True\
+                Exit For\
+            End If\
+        Next svcCol\
+        If Not found Then GoTo NextParticipant\
+\
+        '--- \uc0\u1047 \u1072 \u1087 \u1080 \u1089 \u1099 \u1074 \u1072 \u1077 \u1084  \u1060 \u1048 \u1054 -\u1058 \u1077 \u1083 \u1077 \u1092 \u1086 \u1085 \
+        With wsDest\
+            .Cells(outRow, 1).Value = surname\
+            .Cells(outRow, 2).Value = name_\
+            .Cells(outRow, 3).Value = patronymic\
+            .Cells(outRow, 4).Value = phone\
+        End With\
+\
+        '--- \uc0\u1055 \u1086  \u1082 \u1072 \u1078 \u1076 \u1086 \u1084 \u1091  \u1076 \u1085 \u1102  \u1074 \u1099 \u1089 \u1090 \u1072 \u1074 \u1083 \u1103 \u1077 \u1084  \u1089 \u1083 \u1091 \u1078 \u1073 \u1091  \u1080  \u1089 \u1084 \u1077 \u1085 \u1091 , \u1077 \u1089 \u1083 \u1080  \u1077 \u1089 \u1090 \u1100 \
+        For Each curDateKey In uniqDates\
+            colDateOut = 5 + (DateDiff("d", DATE_START, DateValue(curDateKey)) * 2)\
+\
+            '\uc0\u1086 \u1087 \u1088 \u1077 \u1076 \u1077 \u1083 \u1103 \u1077 \u1084  \u1085 \u1072 \u1083 \u1080 \u1095 \u1080 \u1077  \u1091 \u1095 \u1072 \u1089 \u1090 \u1080 \u1103  \u1074  \u1101 \u1090 \u1086 \u1084  \u1076 \u1085 \u1077 \
+            svcIdx = 0\
+            Dim list As Collection\
+            Set list = dateDict(curDateKey)           '\uc0\u1089 \u1087 \u1080 \u1089 \u1086 \u1082  \u1082 \u1086 \u1083 \u1086 \u1085 \u1086 \u1082  \u1082  \u1076 \u1072 \u1090 \u1077 \
+            Dim c As Variant\
+            For Each c In list\
+                If wsSrc.Cells(i, c).Value = 1 Then\
+                    svcIdx = c\
+                    Exit For\
+                End If\
+            Next c\
+\
+            If svcIdx > 0 Then\
+                svcName = colInfo(svcIdx, 1)\
+                shiftName = colInfo(svcIdx, 3)\
+            Else\
+                svcName = ""\
+                shiftName = ""\
+            End If\
+\
+            wsDest.Cells(outRow, colDateOut).Value = svcName\
+            wsDest.Cells(outRow, colDateOut + 1).Value = shiftName\
+        Next curDateKey\
+\
+        outRow = outRow + 1\
+\
+NextParticipant:\
+    Next i\
+\
+    '--- 7. \uc0\u1060 \u1080 \u1085 \u1072 \u1083 \u1100 \u1085 \u1072 \u1103  \u1089 \u1086 \u1088 \u1090 \u1080 \u1088 \u1086 \u1074 \u1082 \u1072  -------------------------------\
+'--- 5. \uc0\u1060 \u1080 \u1085 \u1072 \u1083 \u1100 \u1085 \u1072 \u1103  \u1089 \u1086 \u1088 \u1090 \u1080 \u1088 \u1086 \u1074 \u1082 \u1072  (\u1090 \u1086 \u1083 \u1100 \u1082 \u1086  \u1076 \u1072 \u1085 \u1085 \u1099 \u1077  \u1091 \u1095 \u1072 \u1089 \u1090 \u1085 \u1080 \u1082 \u1072 ) -------------\
+With wsDest.Sort\
+    .SortFields.Clear\
+    .SortFields.Add key:=wsDest.Range("A3:A" & outRow - 1), Order:=xlAscending\
+    .SortFields.Add key:=wsDest.Range("B3:B" & outRow - 1), Order:=xlAscending\
+    .SortFields.Add key:=wsDest.Range("C3:C" & outRow - 1), Order:=xlAscending\
+\
+    .SetRange wsDest.Range("A3:N" & outRow - 1)   '\uc0\u1076 \u1072 \u1085 \u1085 \u1099 \u1077  \u1089  3-\u1081  \u1089 \u1090 \u1088 \u1086 \u1082 \u1080 \
+    .Header = xlNo\
+    .Apply\
+End With\
+\
+    MsgBox "\uc0\u1051 \u1080 \u1089 \u1090  '" & OUT_SHEET & "' \u1089 \u1092 \u1086 \u1088 \u1084 \u1080 \u1088 \u1086 \u1074 \u1072 \u1085 . \u1059 \u1095 \u1072 \u1089 \u1090 \u1085 \u1080 \u1082 \u1086 \u1074 : " & _\
+           (outRow - 3), vbInformation\
+\
+End Sub\
+\
+'======================================================================\
+'  \uc0\u1041 \u1099 \u1089 \u1090 \u1088 \u1072 \u1103  \u1089 \u1086 \u1088 \u1090 \u1080 \u1088 \u1086 \u1074 \u1082 \u1072  \u1084 \u1072 \u1089 \u1089 \u1080 \u1074 \u1072  \u1076 \u1072 \u1090  (string)\
+'======================================================================\
+Private Sub QuickSortDates(ByRef arr() As Variant, ByVal first As Long, ByVal last As Long)\
+    Dim i As Long, j As Long\
+    Dim pivot As Variant, temp As Variant\
+\
+    If first < last Then\
+        pivot = arr((first + last) \\ 2)\
+        i = first\
+        j = last\
+        Do While i <= j\
+            Do While arr(i) < pivot: i = i + 1: Loop\
+            Do While arr(j) > pivot: j = j - 1: Loop\
+            If i <= j Then\
+                temp = arr(i)\
+                arr(i) = arr(j)\
+                arr(j) = temp\
+                i = i + 1\
+                j = j - 1\
+            End If\
+        Loop\
+        QuickSortDates arr, first, j\
+        QuickSortDates arr, i, last\
+    End If\
+End Sub\
+Sub Main()\
+    \
+    colIndex = 13 ' \'91\uc0\u1090 \u1086 \u1083 \u1073 \u1077 \u1094  M \u1089 \u1086 \u1086 \u1090 \u1074 \u1077 \u1089 \u1090 \u1074 \u1091 \u1077 \u1090  \u1085 \u1086 \u1084 \u1077 \u1088 \u1091  13\
+    ReDim registrationColumns(1) ' \uc0\u1080 \u1085 \u1080 \u1094 \u1080 \u1080 \u1088 \u1086 \u1074 \u1072 \u1085 \u1080 \u1077  \u1084 \u1072 \u1089 \u1089 \u1080 \u1074 \
+    \
+    Dim lastRow As Long\
+    Dim i As Long\
+    'Dim regEx As Object\
+    Dim cellValue As String\
+    Dim uniqueKeys As Collection\
+   \
+    \
+    '\uc0\u1035 \u1087 \u1088 \u1077 \u1076 \u1077 \u1083 \u1080 \u1090 \u1100  \u1086 \u1073 \u1098 \u1077 \u1082 \u1090 \u1099  \u1083 \u1080 \u1089 \u1090 \u1086 \u1074  "\u1106 \u1077 \u1075 \u1080 \u1089 \u1090 \u1088 \u1072 \u1094 \u1080 \u1071 " \u1080  "\u1076 \u1072 \u1085 \u1085 \u1099 \u1077 "\
+    Set wsRegistration = ThisWorkbook.Sheets(REGISTRATION_SHEET_NAME)\
+    Set wsData = ThisWorkbook.Sheets(DATA_SHEET_NAME)\
+    Set wsLog = ThisWorkbook.Sheets(LOG_SHEET_NAME)\
+    \
+    Call ClearLoggingSheet\
+    wsLog.Cells(1, 1).Value = Format(Now(), "dd.mm.yyyy hh:mm:ss")\
+    wsLog.Cells(1, 1).NumberFormat = "dd.mm.yyyy hh:mm:ss"\
+    logRow = 2\
+        \
+    ' \uc0\u1086 \u1087 \u1088 \u1077 \u1076 \u1077 \u1083 \u1080 \u1090 \u1100  \u1085 \u1086 \u1084 \u1077 \u1088 \u1072  \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1086 \u1074  \u1087 \u1086  \u1079 \u1072 \u1076 \u1072 \u1085 \u1085 \u1099 \u1084  \u1087 \u1086 \u1076 \u1089 \u1090 \u1088 \u1086 \u1082 \u1072 \u1084 , \u1074 \u1093 \u1086 \u1076 \u1071 \u1097 \u1080 \u1093  \u1074  \u1085 \u1072 \u1079 \u1074 \u1072 \u1085 \u1080 \u1077  \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1086 \u1074  (\u1079 \u1085 \u1072 \u1095 \u1072 \u1085 \u1080 \u1077  \u1071 \u1095 \u1077 \u1081 \u1082 \u1080  1\u1081  \u1089 \u1090 \u1088 \u1086 \u1082 \u1080  \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1086 \u1074 )\
+    ColmnIndexFamilia = FindColumnWithStrings(wsRegistration, COLUMN_FAMILIA, "", "")\
+    ColmnIndexName = FindColumnWithStrings(wsRegistration, COLUMN_NAME, "", "")\
+    ColmnIndexName2 = FindColumnWithStrings(wsRegistration, COLUMN_NAME_2, "", "")\
+    ColmnIndexPhone = FindColumnWithStrings(wsRegistration, COLUMN_PHONE, "", "")\
+    ColmnIndexKey = FindColumnWithStrings(wsRegistration, COLUMN_KEY, "", "")\
+    ColmnIndexCheck = FindColumnWithStrings(wsRegistration, COLUMN_CHECK, "", "")\
+    ColmnIndexAccount = FindColumnWithStrings(wsRegistration, COLUMN_ACCOUNT, "", "")\
+    \
+    \
+    '\uc0\u1035 \u1090 \u1082 \u1083 \u1102 \u1095 \u1077 \u1085 \u1080 \u1077  \u1072 \u1074 \u1090 \u1086 \u1084 \u1072 \u1090 \u1080 \u1095 \u1077 \u1089 \u1082 \u1080 \u1081  \u1087 \u1077 \u1088 \u1077 \u1089 \u1095 \u1077 \u1090  \u1092 \u1086 \u1088 \u1084 \u1091 \u1083 \
+    Application.Calculation = xlCalculationManual\
+    \
+    \
+    '------------------------------------------------\
+    ' \uc0\u1085 \u1072  \u1083 \u1080 \u1089 \u1090 \u1077  \'84\u1072 \u1085 \u1085 \u1099 \u1077  \u1074  4\u1102  \u1089 \u1090 \u1088 \u1086 \u1082 \u1091  \u1087 \u1088 \u1086 \u1087 \u1080 \u1089 \u1099 \u1074 \u1072 \u1077 \u1084  \u1085 \u1086 \u1084 \u1077 \u1088 \u1072  \u1089 \u1090 \u1086 \u1083 \u1073 \u1094 \u1086 \u1074  \u1083 \u1080 \u1089 \u1090 \u1072  \u1106 \u1077 \u1075 \u1080 \u1089 \u1090 \u1088 \u1072 \u1094 \u1080 \u1071  \u1074  \u1079 \u1072 \u1075 \u1086 \u1083 \u1086 \u1074 \u1082 \u1077  \u1082 \u1086 \u1090 \u1086 \u1088 \u1099 \u1093 \
+    ' \uc0\u1087 \u1088 \u1080 \u1089 \u1091 \u1090 \u1089 \u1090 \u1074 \u1091 \u1102 \u1090  \u1085 \u1072 \u1079 \u1074 \u1072 \u1085 \u1080 \u1071  \u1089 \u1086 \u1086 \u1090 \u1074 \u1077 \u1090 \u1089 \u1090 \u1074 \u1091 \u1102 \u1097 \u1080 \u1093  \u1089 \u1083 \u1091 \u1078 \u1077 \u1085 \u1080 \u1081 , \u1076 \u1072 \u1090 \u1072 , \u1085 \u1072 \u1079 \u1074 \u1072 \u1085 \u1080 \u1077  \u1089 \u1084 \u1077 \u1085 \u1099 \
+    Call FindRegistrationColumns\
+    \
+    '\uc0\u1039 \u1077 \u1088 \u1077 \u1089 \u1095 \u1077 \u1090  \u1092 \u1086 \u1088 \u1084 \u1091 \u1083 \
+    Application.Calculate\
+    \
+'    Call ClearSheetData(wsData)\
+    \
+    ' \uc0\u1039 \u1086 \u1089 \u1083 \u1077  \u1079 \u1072 \u1074 \u1077 \u1088 \u1096 \u1077 \u1085 \u1080 \u1071  \u1094 \u1080 \u1082 \u1083 \u1072  \u1089  \u1079 \u1072 \u1087 \u1086 \u1083 \u1085 \u1077 \u1085 \u1080 \u1077 \u1084  \u1084 \u1072 \u1089 \u1089 \u1080 \u1074 \u1072  \u1074 \u1099 \u1074 \u1077 \u1089 \u1090 \u1080  \u1079 \u1085 \u1072 \u1095 \u1077 \u1085 \u1080 \u1071  \u1084 \u1072 \u1089 \u1089 \u1080 \u1074 \u1072  \u1074  \u1087 \u1091 \u1089 \u1090 \u1091 \u1102  \u1089 \u1090 \u1088 \u1086 \u1082 \u1091  \u1083 \u1080 \u1089 \u1090 \u1072  "_\u1086 \u1075 \u1080 \u1088 \u1086 \u1074 \u1072 \u1085 \u1080 \u1077 "\
+    ' \'85\uc0\u1089 \u1083 \u1080  \u1084 \u1072 \u1089 \u1089 \u1080 \u1074  \u1085 \u1077  \u1087 \u1091 \u1089 \u1090 \u1086 \u1081 , \u1079 \u1072 \u1087 \u1080 \u1089 \u1072 \u1090 \u1100  \u1077 \u1075 \u1086  \u1079 \u1085 \u1072 \u1095 \u1077 \u1085 \u1080 \u1071  \u1074  \u1083 \u1080 \u1089 \u1090  _\u1086 \u1075 \u1080 \u1088 \u1086 \u1074 \u1072 \u1085 \u1080 \u1077 \
+    wsLog.Cells(logRow, 1).Value = "registrationColumns:"\
+    If UBound(registrationColumns) >= 0 Then\
+        \
+        For i = 2 To UBound(registrationColumns)\
+            wsLog.Cells(logRow, i + 1).Value = registrationColumns(i)\
+            wsLog.Cells(logRow + 1, i + 1).Value = wsRegistration.Cells(1, registrationColumns(i)).Value\
+        Next i\
+    Else\
+        wsLog.Cells(logRow, i + 1).Value = "\uc0\u1034 \u1072 \u1089 \u1089 \u1080 \u1074  \u1087 \u1091 \u1089 \u1090 , \u1085 \u1080 \u1095 \u1077 \u1075 \u1086  \u1085 \u1077 \u1095 \u1077 \u1075 \u1086  \u1079 \u1072 \u1087 \u1080 \u1089 \u1099 \u1074 \u1072 \u1090 \u1100 ."\
+    End If\
+    logRow = logRow + 2\
+    '------------------------------------------------\
+    \
+    Call CopyToData\
+    \
+    Call GenerateScheduleForAll\
+    '\uc0\u1042 \u1082 \u1083 \u1102 \u1095 \u1077 \u1085 \u1080 \u1077  \u1072 \u1074 \u1090 \u1086 \u1084 \u1072 \u1090 \u1080 \u1095 \u1077 \u1089 \u1082 \u1080 \u1081  \u1087 \u1077 \u1088 \u1077 \u1089 \u1095 \u1077 \u1090  \u1092 \u1086 \u1088 \u1084 \u1091 \u1083 \
+    Application.Calculation = xlCalculationAutomatic\
+\
+    '\uc0\u1055 \u1077 \u1088 \u1077 \u1089 \u1095 \u1077 \u1090  \u1092 \u1086 \u1088 \u1084 \u1091 \u1083 \
+    Application.Calculate\
+    \
+    \
+   ' \uc0\u1035 \u1095 \u1080 \u1089 \u1090 \u1082 \u1072  \u1087 \u1072 \u1084 \u1071 \u1090 \u1080 \
+    Set rngData = Nothing\
+    Set dataRange = Nothing\
+    Set wsData = Nothing\
+    Set wsRegistration = Nothing\
+    Set regEx = Nothing\
+    \
+End Sub\
+\
+}
