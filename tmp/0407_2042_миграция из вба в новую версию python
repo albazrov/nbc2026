@@ -1,14 +1,14 @@
 import xlwings as xw
 from datetime import datetime, timedelta
 import time
+import hashlib
 
-# Глобальные константы конфигурации листов
+# --- ГЛОБАЛЬНЫЕ КОНСТАНТЫ ---
 REGISTRATION_SHEET_NAME = "Регистрация"
 DATA_SHEET_NAME = "Данные"
 LOG_SHEET_NAME = "Логирование"
 OUT_SHEET_NAME = "СПИСОК ДЛЯ ВСЕХ"
 
-# Названия ключевых столбцов
 COLUMN_FAMILIA = "Фамилия"
 COLUMN_NAME = "Имя"
 COLUMN_NAME_2 = "Отчество"
@@ -17,26 +17,23 @@ COLUMN_KEY = "ключ строки"
 COLUMN_CHECK = "Автопроверка дублей"
 COLUMN_ACCOUNT = "Учитывать регистрацию"
 
+# Новые константы заголовков для листа Регистрация
+COLUMN_REG_HASH = "Хеш ключа (Рег)"
+COLUMN_REG_SHIFTS_COUNT = "Кол-во смен (Рег)"
+
 FIRST_ROW_DATASHEET_FOR_RECORDS = 5
-COL_INDEX_START = 13  # Столбец M
+COL_INDEX_START = 13 # Столбец M
+DAYS_TO_SHOW = 5
+DATE_START = datetime(2026, 7, 15)
 
-
-def log_message(ws_log, msg, val=None):
-    """Записывает лог в следующую свободную строку листа Логирование."""
-    last_row = ws_log.range('A' + str(ws_log.cells.rows.count)).end('up').row
-    # Если ячейка A1 пустая (после очистки), пишем в неё
-    if last_row == 1 and ws_log.range('A1').value is None:
-        target_row = 1
-    else:
-        target_row = last_row + 1
-        
-    ws_log.range((target_row, 1)).value = msg
-    if val is not None:
-        ws_log.range((target_row, 3)).value = val
-
+def get_md5_hash(text):
+    """Вычисляет строку хеша MD5 от переданного текста."""
+    if not text:
+        return ""
+    return hashlib.md5(text.encode('utf-8')).hexdigest()
 
 def find_column_with_strings(ws, term1, term2="", term3=""):
-    """Ищет номер столбца (1-based), содержащий только ЗАПОЛНЕННЫЕ поисковые термы."""
+    """Ищет номер столбца (1-based) без учета регистра букв."""
     last_col = ws.range('A1').end('right').column
     if last_col == ws.book.app.range('A1').columns.count:
         return -1
@@ -45,400 +42,443 @@ def find_column_with_strings(ws, term1, term2="", term3=""):
     if not isinstance(headers, list):
         headers = [headers]
         
-    search_terms = []
-    for t in [term1, term2, term3]:
-        t_clean = str(t or "").strip().lower()
-        if t_clean:
-            search_terms.append(t_clean)
-            
-    if not search_terms:
-        return -1
-
     for idx, val in enumerate(headers):
-        val_str = " ".join(str(val or "").split()).lower()
-        if all(term in val_str for term in search_terms):
+        val_str = str(val or "").lower().strip()
+        if term1.lower() in val_str and term2.lower() in val_str and term3.lower() in val_str:
             return idx + 1
-            
     return -1
 
-
 def clean_phone(phone_val):
-    """Оставляет в строке только цифры."""
+    """Оставляет в строке номера телефона только цифры."""
     if phone_val is None:
         return ""
     return "".join([c for c in str(phone_val) if c.isdigit()])
 
+def init_logging_sheet(ws_log):
+    """Очищает лист логирования и ставит метку времени."""
+    ws_log.clear_contents()
+    ws_log.range('A1').value = datetime.now().strftime("%d.%m.%Y %H:%M:%S")
+    return 2
 
-def map_registration_columns(ws_reg, ws_data, ws_log):
-    """Шаг 1: Определение сопоставления столбцов между листами."""
-    start_time = time.time()
-    
+def log_message(ws_log, message, value=None):
+    """Добавляет строку лога на лист Логирование."""
+    last_row = ws_log.range('A' + str(ws_log.cells.rows.count)).end('up').row + 1
+    ws_log.range((last_row, 1)).value = message
+    if value is not None:
+        ws_log.range((last_row, 3)).value = value
+
+def get_key_columns_dict(ws_reg):
+    """Собирает индексы служебных столбцов листа Регистрация."""
+    return {
+        "familia": find_column_with_strings(ws_reg, COLUMN_FAMILIA),
+        "name": find_column_with_strings(ws_reg, COLUMN_NAME),
+        "name2": find_column_with_strings(ws_reg, COLUMN_NAME_2),
+        "phone": find_column_with_strings(ws_reg, COLUMN_PHONE),
+        "key": find_column_with_strings(ws_reg, COLUMN_KEY),
+        "check": find_column_with_strings(ws_reg, COLUMN_CHECK),
+        "account": find_column_with_strings(ws_reg, "Учитывать") if find_column_with_strings(ws_reg, COLUMN_ACCOUNT) == -1 else find_column_with_strings(ws_reg, COLUMN_ACCOUNT),
+        "hash": find_column_with_strings(ws_reg, COLUMN_REG_HASH),
+        "shifts_count": find_column_with_strings(ws_reg, COLUMN_REG_SHIFTS_COUNT)
+    }
+
+def map_registration_columns(ws_reg, ws_data, ws_log, log_row):
+    """Динамически сопоставляет столбцы листа Данные с листом Регистрация."""
     max_cols = ws_data.range((1, ws_data.cells.columns.count)).end('left').column
     if max_cols < COL_INDEX_START:
         max_cols = COL_INDEX_START
         
-    registration_columns = [None, None]  # Отступы для выравнивания индексов
+    registration_columns = [None, None]
+    data_headers = ws_data.range((1, COL_INDEX_START), (3, max_cols)).value
     
-    for col in range(COL_INDEX_START, max_cols + 1):
-        val1 = ws_data.range((1, col)).value
-        val2 = ws_data.range((2, col)).value
-        val3 = ws_data.range((3, col)).value
-        
-        if isinstance(val2, datetime):
-            months = ["января", "февраля", "марта", "апреля", "мая", "июня", 
-                      "июля", "августа", "сентября", "октября", "ноября", "декабря"]
-            val2_str = f"{val2.day} {months[val2.month - 1]}"
+    for col_idx in range(max_cols - COL_INDEX_START + 1):
+        if max_cols > COL_INDEX_START and isinstance(data_headers, list) and len(data_headers) > 0 and isinstance(data_headers[0], list):
+            val1 = str(data_headers[0][col_idx] or "").strip()
+            val2 = str(data_headers[1][col_idx] or "").strip()
+            val3 = str(data_headers[2][col_idx] or "").strip()
         else:
-            val2_str = str(val2 or "").strip()
-
-        val1_str = str(val1 or "").strip()
-        val3_str = str(val3 or "").strip()
-        
-        if val1_str != "":
-            matched_col = find_column_with_strings(ws_reg, val1_str, val2_str, val3_str)
-            ws_data.range((4, col)).value = matched_col
+            val1 = str(ws_data.range((1, COL_INDEX_START + col_idx)).value or "").strip()
+            val2 = str(ws_data.range((2, COL_INDEX_START + col_idx)).value or "").strip()
+            val3 = str(ws_data.range((3, COL_INDEX_START + col_idx)).value or "").strip()
+            
+        col_actual = COL_INDEX_START + col_idx
+        if val1 != "":
+            matched_col = find_column_with_strings(ws_reg, val1, val2, val3)
+            ws_data.range((4, col_actual)).value = matched_col
             registration_columns.append(matched_col)
         else:
             registration_columns.append(-1)
             
-    # Запись карты распределения в логи
-    log_message(ws_log, "registrationColumns:", registration_columns[2])
-    
-    duration = time.time() - start_time
-    log_message(ws_log, f" -> Время map_registration_columns: {duration:.3f} сек.")
+    ws_log.range((log_row, 1)).value = "registrationColumns:"
+    for idx, col_num in enumerate(registration_columns[2:], start=2):
+        ws_log.range((log_row, idx + 1)).value = col_num
+        
     return registration_columns, max_cols
 
-
-def process_duplicates_and_keys(ws_reg, ws_log):
-    """Шаг 2: Генерация уникальных ключей строк на листе Регистрация и дедупликация."""
-    start_time = time.time()
-    
-    col_familia = find_column_with_strings(ws_reg, COLUMN_FAMILIA)
-    col_name = find_column_with_strings(ws_reg, COLUMN_NAME)
-    col_name2 = find_column_with_strings(ws_reg, COLUMN_NAME_2)
-    col_phone = find_column_with_strings(ws_reg, COLUMN_PHONE)
-    col_key = find_column_with_strings(ws_reg, COLUMN_KEY)
-    col_check = find_column_with_strings(ws_reg, COLUMN_CHECK)
-    
+def process_duplicates_and_keys(ws_reg, ws_log, key_cols, reg_cols):
+    """Генерирует ключи строк, рассчитывает их хеши и количество выбранных смен по строке."""
     last_row_reg = ws_reg.range('A' + str(ws_reg.cells.rows.count)).end('up').row
     if last_row_reg < 2:
-        last_row_reg = 2
+        return last_row_reg
         
+    max_col_reg = ws_reg.used_range.columns.count
+    # Определяем максимальный индекс колонки среди базовых и колонок расписания
+    valid_reg_cols = [c for c in reg_cols if c is not None and isinstance(c, (int, float)) and c > 0]
+    required_max_col = max(max([v for v in key_cols.values() if v > 0]), max(valid_reg_cols) if valid_reg_cols else 1)
+    
+    if max_col_reg < required_max_col:
+        max_col_reg = required_max_col
+        
+    reg_data = ws_reg.range((1, 1), (last_row_reg, max_col_reg)).value
     unique_keys = set()
     
-    # Проход снизу вверх для выявления дубликатов (как в VBA)
-    for i in range(last_row_reg, 1, -1):
-        phone_cleaned = clean_phone(ws_reg.range((i, col_phone)).value)
-        f = str(ws_reg.range((i, col_familia)).value or "").strip()
-        n = str(ws_reg.range((i, col_name)).value or "").strip()
-        o = str(ws_reg.range((i, col_name2)).value or "").strip()
+    data_rows_count = last_row_reg - 1
+    check_values = [None] * data_rows_count
+    key_values = [None] * data_rows_count
+    hash_values = [None] * data_rows_count
+    shifts_counts = [None] * data_rows_count
+    
+    idx_f = key_cols["familia"] - 1
+    idx_n = key_cols["name"] - 1
+    idx_o = key_cols["name2"] - 1
+    idx_p = key_cols["phone"] - 1
+    
+    # Сбор чистых номеров колонок смен (исключая пустые и технические индексы заглушек)
+    actual_shift_cols = [c for c in reg_cols[2:] if c and col_num > 0]
+    
+    total_reg_shifts_all_users = 0
+    
+    # Обработка снизу вверх для выявления дубликатов
+    for i in range(last_row_reg - 1, 0, -1):
+        row = reg_data[i]
+        phone_cleaned = clean_phone(row[idx_p])
+        f = str(row[idx_f] or "").strip()
+        n = str(row[idx_n] or "").strip()
+        o = str(row[idx_o] or "").strip()
         
         row_key = f"{f};{n};{o};{phone_cleaned}"
-        ws_reg.range((i, col_key)).value = row_key
+        arr_idx = i - 1
+        key_values[arr_idx] = row_key
+        
+        # Считаем количество выбранных смен в текущей строке на листе Регистрация
+        row_shifts = 0
+        for col_num in actual_shift_cols:
+            if col_num - 1 < len(row):
+                val_str = str(row[col_num - 1] or "").strip().lower()
+                if val_str and val_str not in ["0", "0.0", "-", "ложь", "false", ""]:
+                    row_shifts += 1
+                    
+        shifts_counts[arr_idx] = row_shifts
+        total_reg_shifts_all_users += row_shifts
+        
+        # Расчет хеша строки от сформированного ключа
+        row_hash = get_md5_hash(row_key)
+        hash_values[arr_idx] = row_hash
         
         if row_key not in unique_keys:
             unique_keys.add(row_key)
-            ws_reg.range((i, col_check)).value = 1
+            check_values[arr_idx] = 1
         else:
-            ws_reg.range((i, col_check)).value = 0
-            log_message(ws_log, f"wsRegistration, строка {i} дубль, key = {row_key}")
+            check_values[arr_idx] = 0
+            log_message(ws_log, f"wsRegistration, строка {i+1} дубль, key = {row_key}")
             
-    duration = time.time() - start_time
-    log_message(ws_log, f" -> Время process_duplicates_and_keys: {duration:.3f} сек.")
+    # Массовая выгрузка на лист Регистрация
+    ws_reg.range((2, key_cols["key"]), (last_row_reg, key_cols["key"])).options(transpose=True).value = key_values
+    ws_reg.range((2, key_cols["check"]), (last_row_reg, key_cols["check"])).options(transpose=True).value = check_values
+    ws_reg.range((2, key_cols["hash"]), (last_row_reg, key_cols["hash"])).options(transpose=True).value = hash_values
+    ws_reg.range((2, key_cols["shifts_count"]), (last_row_reg, key_cols["shifts_count"])).options(transpose=True).value = shifts_counts
+    
+    log_message(ws_log, f"Общее количество выбранных смен на листе Регистрация (все строки): {total_reg_shifts_all_users}")
     return last_row_reg
 
-
-def copy_registration_to_data(ws_reg, ws_data, ws_log, last_row_reg, registration_columns, max_cols):
-    """Шаг 3: Перенос отфильтрованных по Account участников на лист Данные со сменами.
-    
-    Обеспечивает жесткое выравнивание смен строго по столбцу M (13) за счет добавления 
-    6 пустых полей отступа для колонок G, H, I, J, K, L.
+def copy_registration_to_data(ws_reg, ws_data, ws_log, key_cols, last_row_reg, reg_cols, max_cols):
+    """
+    Переносит участников на лист Данные, рассчитывает хеши и количество смен на стороне Данных.
+    Обеспечивает жесткое выравнивание смен по столбцу M (13).
     """
     start_time = time.time()
     log_message(ws_log, f"--- СТАРТ copy_registration_to_data [{datetime.now().strftime('%H:%M:%S.%f')[:-3]}] ---")
     
-    col_familia = find_column_with_strings(ws_reg, COLUMN_FAMILIA)
-    col_name = find_column_with_strings(ws_reg, COLUMN_NAME)
-    col_name2 = find_column_with_strings(ws_reg, COLUMN_NAME_2)
-    col_phone = find_column_with_strings(ws_reg, COLUMN_PHONE)
-    col_key = find_column_with_strings(ws_reg, COLUMN_KEY)
-    col_account = find_column_with_strings(ws_reg, COLUMN_ACCOUNT)
-    
-    # Очистка старых записей на листе Данные перед вставкой
-    last_row_data_clear = ws_data.range('A' + str(ws_data.cells.rows.count)).end('up').row
-    if last_row_data_clear >= FIRST_ROW_DATASHEET_FOR_RECORDS:
-        ws_data.range(f"A{FIRST_ROW_DATASHEET_FOR_RECORDS}:{xw.utils.col_name(max_cols)}{last_row_data_clear}").clear_contents()
+    # 1. Очистка старых данных на листе Данные перед вставкой новых записей
+    last_row_clear = ws_data.range('A' + str(ws_data.cells.rows.count)).end('up').row
+    if last_row_clear >= FIRST_ROW_DATASHEET_FOR_RECORDS:
+        ws_data.range(f"A{FIRST_ROW_DATASHEET_FOR_RECORDS}:{xw.utils.col_name(max_cols)}{last_row_clear}").clear_contents()
         
+    # 2. Определение максимальной границы считывания по листу Регистрация
+    valid_reg_cols = [c for c in reg_cols if c is not None and isinstance(c, (int, float)) and c > 0]
+    required_max_col = max(max([v for v in key_cols.values() if v > 0]), max(valid_reg_cols) if valid_reg_cols else 1)
+    
+    # 3. Чтение всей таблицы Регистрация в память одним массивом
+    reg_table = ws_reg.range((1, 1), (last_row_reg, required_max_col)).value
+    idx_f = key_cols["familia"] - 1
+    idx_n = key_cols["name"] - 1
+    idx_o = key_cols["name2"] - 1
+    idx_p = key_cols["phone"] - 1
+    idx_k = key_cols["key"] - 1
+    idx_a = key_cols["account"] - 1
+    
     combined_items = []
-    total_account_ones = 0
+    total_account_ones_in_file = 0
+    total_status_cols = max_cols - COL_INDEX_START + 1
     
-    # Сбор анкетных данных и расчет смен для участников с Учитывать регистрацию = 1
-    for i in range(2, last_row_reg + 1):
-        if ws_reg.range((i, col_account)).value == 1:
-            total_account_ones += 1
+    # 4. Итерация по строкам данных (пропуская заголовок на индексе 0)
+    for i in range(1, last_row_reg):
+        row = reg_table[i]
+        account_val = row[idx_a]
+        try:
+            account_int = int(float(account_val)) if account_val is not None else 0
+        except (ValueError, TypeError):
+            account_int = 1 if str(account_val).strip() in ["1", "1.0"] else 0
             
-            # 1. Личные данные (6 полей: A-F)
+        if account_int == 1:
+            total_account_ones_in_file += 1
+            f_val = str(row[idx_f] or "").strip()
+            if not f_val:
+                continue
+                
+            row_statuses = [0] * total_status_cols
+            has_any_shift = False
+            row_shifts_count = 0
+            
+            # Проход по динамически сопоставленным колонкам расписания
+            for target_col_idx in range(2, len(reg_cols)):
+                col_num = reg_cols[target_col_idx]
+                status_array_position = target_col_idx - 2
+                
+                if status_array_position < len(row_statuses) and col_num and col_num > 0:
+                    if col_num - 1 < len(row):
+                        val = row[col_num - 1]
+                        val_str = str(val or "").strip().lower()
+                        
+                        if val_str and val_str not in ["0", "0.0", "-", "ложь", "false", ""]:
+                            row_statuses[status_array_position] = 1
+                            row_shifts_count += 1
+                            has_any_shift = True
+                            
             personal_info = [
-                ws_reg.range((i, col_familia)).value,
-                ws_reg.range((i, col_name)).value,
-                ws_reg.range((i, col_name2)).value,
-                ws_reg.range((i, col_phone)).value,
-                ws_reg.range((i, col_key)).value,
-                ws_reg.range((i, col_account)).value
+                f_val,
+                str(row[idx_n] or "").strip(),
+                str(row[idx_o] or "").strip(),
+                str(row[idx_p] or "").strip(),
+                str(row[idx_k] or "").strip(),  # Исходный текстовый ключ садится в столбец E
+                1                               # Признак "Учитывать регистрацию" садится в столбец F
             ]
+            combined_items.append((personal_info, row_statuses, row_shifts_count))
             
-            # 2. Матрица статусов (1 и 0) для смен служений
-            row_statuses = []
-            for col_num in registration_columns[2:]:
-                if col_num and col_num > 0 and ws_reg.range((i, col_num)).value:
-                    row_statuses.append(1)
-                else:
-                    row_statuses.append(0)
-                    
-            combined_items.append((personal_info, row_statuses))
-            
-    log_message(ws_log, "Всего строк со значением 1 в столбце Account на листе Регистрация:", total_account_ones)
+    log_message(ws_log, f"Всего строк со значением 1 в столбце Account на листе Регистрация: {total_account_ones_in_file}")
     
+    # 5. Компоновка единой матрицы с учетом технических отступов и выгрузка
     current_data_row = FIRST_ROW_DATASHEET_FOR_RECORDS
     if combined_items:
         flat_matrix = []
-        for p_info, r_stats in combined_items:
-            # ИСПРАВЛЕНО: Добавляем ровно 6 пустых элементов-отступов (для колонок G, H, I, J, K, L), 
-            # чтобы массив смен лег строго начиная с 13-й колонки M (6 полей личных данных + 6 полей отступа = 12 элементов)
-            padding = [""] * 6
-            flat_matrix.append(p_info + padding + r_stats)
+        for p_info, r_stats, r_count in combined_items:
+            # Вычисление хеша от строки ключа (находится на индексе 4 массива личных данных)
+            row_key_string = p_info[4]
+            data_hash_value = get_md5_hash(row_key_string)
             
-        # БЕЗОПАСНАЯ СОРТИРОВКА: Сортируем плоский список по Фамилии(0), Имени(1) и Отчеству(2) на уровне Python перед вставкой
+            # Нам нужно посадить данные смен с 13-й колонки (M).
+            # Слева уже есть 6 полей анкеты (A:F). Добавляем 4 пустых поля-заглушки (G, H, I, J) 
+            # и 2 аудиторских поля: K (Кол-во смен) и L (Хеш). В сумме: 6 + 4 + 2 = 12 элементов.
+            padding_before = [""] * 4
+            audit_block = [r_count, data_hash_value]
+            
+            flat_matrix.append(p_info + padding_before + audit_block + r_stats)
+            
+        # Сортировка плоского списка в памяти по Фамилии(0), Имени(1) и Отчеству(2)
         flat_matrix.sort(key=lambda row_line: (
             str(row_line[0] or "").lower(), 
             str(row_line[1] or "").lower(), 
             str(row_line[2] or "").lower()
         ))
-            
-        # Массовая выгрузка подготовленной матрицы на лист Данные
+        
+        # Массовая вставка на лист Данные
         ws_data.range((current_data_row, 1)).value = flat_matrix
         log_message(ws_log, "Количество строк диапазона копирования Данные", len(flat_matrix))
         
-        # ПООТЧЕТНЫЙ АУДИТ ЗАРЕГИСТРИРОВАННЫХ СМЕН
+        # 6. Поотчетный аудит выгруженных смен и суммирование счетчиков
         log_message(ws_log, "--- ПООТЧЕТНЫЙ АУДИТ ЗАРЕГИСТРИРОВАННЫХ СМЕН ---")
         total_ones_written = 0
+        total_shifts_from_counters = 0
         
         for line in flat_matrix:
-            fio_label = f"{line[0]} {line[1]} {line[2]}".strip()
-            # Смены в плоской строке Python теперь начинаются с 12-го индекса
+            fio_label = f"{line[0]} {line[1]}".strip()
+            total_shifts_from_counters += line[10] # Индекс 10 — это колонка K (Кол-во смен)
+            
+            # Матрица назначений начинается строго с 12-го индекса
             for idx_status, val in enumerate(line[12:]):
                 if val == 1:
                     total_ones_written += 1
                     excel_col_letter = xw.utils.col_name(COL_INDEX_START + idx_status)
-                    # При необходимости детального аудита раскомментируйте строку ниже:
-                    # log_message(ws_log, f"   [Смена] Участник: {fio_label} -> Столбец на листе Данные: {excel_col_letter}")
+                    log_message(ws_log, f" [Смена зафиксирована] Участник: {fio_label} -> Столбец на листе Данные: {excel_col_letter}")
                     
-        log_message(ws_log, "Итоговая сумма всех проставленных единиц на листе Данные:", total_ones_written)
-        current_data_row += len(flat_matrix)
-        
-    # Дополнительная сортировка силами Excel (для применения стилей таблиц и гарантии порядка)
-    if current_data_row > FIRST_ROW_DATASHEET_FOR_RECORDS:
-        sort_range = ws_data.range(f"A{FIRST_ROW_DATASHEET_FOR_RECORDS}:{xw.utils.col_name(max_cols)}{current_data_row - 1}")
-        sort_range.api.Sort(Key1=ws_data.range(f"A{FIRST_ROW_DATASHEET_FOR_RECORDS}").api, Order1=1,
-                            Key2=ws_data.range(f"B{FIRST_ROW_DATASHEET_FOR_RECORDS}").api, Order2=1,
-                            Key3=ws_data.range(f"C{FIRST_ROW_DATASHEET_FOR_RECORDS}").api, Order3=1, Header=2)
+        log_message(ws_log, f"Сумма значений счетчиков смен (столбец K) на листе Данные: {total_shifts_from_counters}")
+        log_message(ws_log, f"Итоговая сумма всех проставленных единиц на листе Данные: {total_ones_written}")
         
     duration = time.time() - start_time
     log_message(ws_log, f"--- ЗАВЕРШЕНИЕ copy_registration_to_data. Длительность: {duration:.3f} сек. ---")
 
-def generate_schedule_for_all(wb, ws_data, ws_log, max_cols):
-    """Шаг 4: Генерация сводного расписания на листе СПИСОК ДЛЯ ВСЕХ.
-    
-    Считывает распределение единиц с листа Данные и формирует финальную 
-    шахматку по датам и сменам с учетом беспакетных служений (*).
-    """
+def generate_schedule_for_all(wb, ws_data, max_cols):
+    """Создает отчет 'СПИСОК ДЛЯ ВСЕХ' с замером времени работы."""
     start_time = time.time()
+    ws_log = wb.sheets[LOG_SHEET_NAME]
     log_message(ws_log, f"--- СТАРТ generate_schedule_for_all [{datetime.now().strftime('%H:%M:%S.%f')[:-3]}] ---")
     
-    # Пересоздание или очистка целевого листа
     if OUT_SHEET_NAME in [s.name for s in wb.sheets]:
         ws_dest = wb.sheets[OUT_SHEET_NAME]
         ws_dest.clear()
     else:
         ws_dest = wb.sheets.add(name=OUT_SHEET_NAME, after=wb.sheets[wb.sheets.count-1])
         
-    # Запись статической шапки анкетных данных
     ws_dest.range('A1').value = ["Фамилия", "Имя", "Отчество", "Телефон"]
     
-    days_to_show = 5
-    date_start = datetime(2026, 7, 15)
-    
-    # 1. Построение временной сетки календаря в шапке (строки 1 и 2)
-    for d in range(days_to_show):
+    for d in range(DAYS_TO_SHOW):
         col_date = 5 + d * 2
-        current_date = date_start + timedelta(days=d)
-        
-        # Вывод даты и подзаголовков колонок
+        current_date = DATE_START + timedelta(days=d)
         ws_dest.range((1, col_date)).value = current_date.strftime("%d %B")
         ws_dest.range((2, col_date)).value = "СЛУЖЕНИЕ"
         ws_dest.range((2, col_date + 1)).value = "СМЕНА"
         
-        # Объединение и выравнивание ячеек дат по центру
         date_merge_rng = ws_dest.range((1, col_date), (1, col_date + 1))
         date_merge_rng.merge()
         date_merge_rng.api.HorizontalAlignment = -4108  # xlCenter
         date_merge_rng.api.VerticalAlignment = -4108    # xlCenter
         
-    # 2. Построение карты распределения столбцов служений (чтение строк 1-3 листа Данные)
-    header_read_start = time.time()
     col_info = {}
-    for p in range(COL_INDEX_START, max_cols + 1):
+    total_cols_to_process = max_cols - COL_INDEX_START + 1
+    
+    headers_start = time.time()
+    for idx in range(total_cols_to_process):
+        p = COL_INDEX_START + idx
         svc_name = ws_data.range((1, p)).value
         date_val = ws_data.range((2, p)).value
         shift_name = ws_data.range((3, p)).value
         
         if date_val:
             if isinstance(date_val, datetime):
-                date_key = date_val.strftime("%d.%m.%Y")
+                day_key = str(date_val.day)
             else:
-                date_key = str(date_val).strip()
+                day_key = "".join([c for c in str(date_val).split() if c.isdigit()])
                 
-            if date_key not in col_info:
-                col_info[date_key] = []
-            col_info[date_key].append({'col': p, 'service': svc_name, 'shift': shift_name})
-            
-    log_message(ws_log, f"   [Дебаг] Время поколоночного чтения шапки: {time.time() - header_read_start:.3f} сек.")
-            
-    # 3. Чтение участников и заполнение шахматки
+            if day_key:
+                if day_key not in col_info:
+                    col_info[day_key] = []
+                col_info[day_key].append({'col_offset': idx, 'service': svc_name, 'shift': shift_name})
+    log_message(ws_log, f" [Дебаг] Время поколоночного чтения шапки: {time.time() - headers_start:.3f} сек.")
+    
     last_row_src = ws_data.range('A' + str(ws_data.cells.rows.count)).end('up').row
     out_row = 3
     
     if last_row_src >= FIRST_ROW_DATASHEET_FOR_RECORDS:
-        for i in range(FIRST_ROW_DATASHEET_FOR_RECORDS, last_row_src + 1):
-            # Проверяем наличие хотя бы одного активного назначения (цифра 1 в строке)
-            row_vals = ws_data.range((i, COL_INDEX_START), (i, max_cols)).value
-            if not isinstance(row_vals, list):
-                row_vals = [row_vals]
-            if 1 not in row_vals:
+        src_matrix = ws_data.range((FIRST_ROW_DATASHEET_FOR_RECORDS, 1), (last_row_src, max_cols)).value
+        if not isinstance(src_matrix, list):
+            src_matrix = [src_matrix]
+            
+        final_output_rows = []
+        for row in src_matrix:
+            if not isinstance(row, list) or len(row) < max_cols:
+                continue
+            row_vals = row[COL_INDEX_START-1:]
+            
+            try:
+                row_vals_int = [1 if str(v).strip() in ["1", "1.0"] else 0 for v in row_vals]
+            except Exception:
+                row_vals_int = [0] * len(row_vals)
+                
+            if 1 not in row_vals_int:
                 continue
                 
-            # Извлечение персональных данных участника
-            surname = ws_data.range((i, 1)).value
-            name_ = ws_data.range((i, 2)).value
-            patronymic = ws_data.range((i, 3)).value
-            phone = ws_data.range((i, 4)).value
+            out_line = [
+                str(row[0] or "").strip(),
+                str(row[1] or "").strip(),
+                str(row[2] or "").strip(),
+                str(row[3] or "").strip()
+            ]
             
-            ws_dest.range((out_row, 1)).value = [surname, name_, patronymic, phone]
-            
-            # Поочередное распределение назначений по 5 дням
-            for d in range(days_to_show):
-                col_date_out = 5 + d * 2
-                cur_date_obj = date_start + timedelta(days=d)
-                cur_date_key = cur_date_obj.strftime("%d.%m.%Y")
+            for d in range(DAYS_TO_SHOW):
+                cur_date_obj = DATE_START + timedelta(days=d)
+                cur_day_str = str(cur_date_obj.day)
                 
-                svc_assigned = ""
-                shift_assigned = ""
-                
-                if cur_date_key in col_info:
-                    for item in col_info[cur_date_key]:
-                        if ws_data.range((i, item['col'])).value == 1:
+                svc_assigned, shift_assigned = "", ""
+                if cur_day_str in col_info:
+                    for item in col_info[cur_day_str]:
+                        if item['col_offset'] < len(row_vals_int) and row_vals_int[item['col_offset']] == 1:
                             svc_assigned = item['service']
-                            
-                            # ОСОБАЯ ЛОГИКА VBA ДЛЯ БЕССМЕННЫХ СЛУЖЕНИЙ (например, БАНЯ)
-                            raw_shift = item['shift']
-                            if not raw_shift or str(raw_shift).strip() == "":
-                                # Считываем значение-заглушку из строки 3 листа Данные для этой колонки
-                                fallback_val = ws_data.range((3, item['col'])).value
-                                fallback_str = str(fallback_val or "").strip()
-                                # Склеиваем название с символом * (если пусто, выводим просто *)
-                                shift_assigned = f"{fallback_str}*" if fallback_str else "*"
-                            else:
-                                shift_assigned = raw_shift
+                            shift_assigned = item['shift']
                             break
-                            
-                ws_dest.range((out_row, col_date_out)).value = svc_assigned
-                ws_dest.range((out_row, col_date_out + 1)).value = shift_assigned
-                
-            out_row += 1
+                out_line.extend([svc_assigned, shift_assigned])
+            final_output_rows.append(out_line)
             
-    log_message(ws_log, "Количество строк диапазона выгрузки ДЛЯ ВСЕХ", out_row - 3)
-    
-    # 4. Финальная сортировка сформированного календаря по ФИО
-    if out_row > 3:
-        final_sort_range = ws_dest.range(f"A3:N{out_row - 1}")
-        final_sort_range.api.Sort(Key1=ws_dest.range("A3").api, Order1=1,
-                                  Key2=ws_dest.range("B3").api, Order2=1,
-                                  Key3=ws_dest.range("C3").api, Order3=1, Header=2)
-        
+        if final_output_rows:
+            final_output_rows.sort(key=lambda x: (str(x[0]).lower(), str(x[1]).lower(), str(x[2]).lower()))
+            ws_dest.range((3, 1)).value = final_output_rows
+            out_row += len(final_output_rows)
+            log_message(ws_log, "Количество строк диапазона выгрузки ДЛЯ ВСЕХ", len(final_output_rows))
+        else:
+            log_message(ws_log, "Quantity of output rows FOR ALL", 0)
+            
     duration = time.time() - start_time
     log_message(ws_log, f"--- ЗАВЕРШЕНИЕ generate_schedule_for_all. Длительность: {duration:.3f} сек. ---")
-    log_message(ws_log, "Последняя заполненная строка на листе СПИСОК ДЛЯ ВСЕХ:", out_row - 1)
-    log_message(ws_log, "Итого участников:", out_row - 3)
-    
-    return ws_dest, out_row - 3
-
+    return out_row - 3
 
 def main():
-    """Главный управляющий хаб проекта nbc26 (Вызывается по кнопке SampleCall).
-    
-    Оркестрирует последовательное выполнение всех четырех этапов обработки данных.
-    """
+    """Диспетчер полного цикла (вызывается по кнопке SampleCall)."""
+    total_start = time.time()
     wb = xw.Book.caller()
     
     ws_reg = wb.sheets[REGISTRATION_SHEET_NAME]
     ws_data = wb.sheets[DATA_SHEET_NAME]
     ws_log = wb.sheets[LOG_SHEET_NAME]
     
-    # Сброс и инициализация окна логирования
-    ws_log.clear_contents()
-    ws_log.range('A1').value = datetime.now().strftime("%d.%m.%Y %H:%M:%S")
+    log_row = init_logging_sheet(ws_log)
+    key_cols = get_key_columns_dict(ws_reg)
     
-    # Оптимизация производительности Excel
+    log_message(ws_log, f"=== ИНИЦИАЛИЗАЦИЯ МАКРОСА Полный Перенос [{datetime.now().strftime('%H:%M:%S')}] ===")
+    
     wb.app.screen_updating = False
     wb.app.calculation = 'manual'
     
     try:
-        # Вызов Шага №1: Построение координатной карты столбцов
-        reg_cols, max_cols = map_registration_columns(ws_reg, ws_data, ws_log)
+        t_start = time.time()
+        reg_cols, max_cols = map_registration_columns(ws_reg, ws_data, ws_log, log_row)
+        log_message(ws_log, f" -> Время map_registration_columns: {time.time() - t_start:.3f} сек.")
         
-        # Вызов Шага №2: Проверка дубликатов и разметка ключей
-        last_row_reg = process_duplicates_and_keys(ws_reg, ws_log)
+        t_start = time.time()
+        key_cols = get_key_columns_dict(ws_reg)
+        last_row_reg = process_duplicates_and_keys(ws_reg, ws_log, key_cols, reg_cols)
+        log_message(ws_log, f" -> Время process_duplicates_and_keys: {time.time() - t_start:.3f} сек.")
         
-        # Вызов Шага №3: Перенос отфильтрованных строк на лист Данные
-        copy_registration_to_data(ws_reg, ws_data, ws_log, last_row_reg, reg_cols, max_cols)
-        
-        # Вызов Шага №4: Построение итоговой шахматки-календаря
-        ws_dest, total_participants = generate_schedule_for_all(wb, ws_data, ws_log, max_cols)
+        copy_registration_to_data(ws_reg, ws_data, ws_log, key_cols, last_row_reg, reg_cols, max_cols)
+        total_participants = generate_schedule_for_all(wb, ws_data, max_cols)
         
         wb.app.screen_updating = True
-        ws_dest.activate()
         
-        # Вывод системного уведомления об успешном завершении операции
-        wb.app.api.MsgBox(f"Лист '{OUT_SHEET_NAME}' сформирован. Участников: {total_participants}", 64, "Успех")
+        last_row_dest = wb.sheets[OUT_SHEET_NAME].range('A' + str(wb.sheets[OUT_SHEET_NAME].cells.rows.count)).end('up').row
+        log_message(ws_log, f"Последняя заполненная строка на листе СПИСОК ДЛЯ ВСЕХ: {last_row_dest}")
         
+        ws_data.activate()
+        
+        total_duration = time.time() - total_start
+        log_message(ws_log, f"=== УСПЕШНОЕ ЗАВЕРШЕНИЕ. Общее время выполнения: {total_duration:.3f} сек. ===", f"Итого участников: {total_participants}")
+        
+    except Exception as e:
+        wb.app.screen_updating = True
+        log_message(ws_log, f"КРИТИЧЕСКАЯ ОШИБКА В MAIN: {str(e)}")
+        import traceback
+        log_message(ws_log, f"Трассировка: {traceback.format_exc()}")
+        raise e
     finally:
-        # Принудительное возвращение Excel в исходное состояние при любом исходе
         wb.app.calculation = 'automatic'
         wb.app.screen_updating = True
 
-
 def apply_changes_only():
-    """Служебная функция для обработки изменений (макрос ApplyChangesOnlyCall).
-    
-    Используется для быстрого применения изменений без полной перезаписи структуры.
     """
-    wb = xw.Book.caller()
-    wb.app.api.MsgBox("Функция быстрого применения изменений готова к интеграции.", 64, "xlwings")
-
+    Вызывается по кнопке через ApplyChangesOnlyCall.
+    Временно используется в качестве заглушки для последующего тестирования.
+    """
+    pass
 
 def export_pdf_button():
-    """Служебная функция для экспорта расписания в PDF формат (макрос ExportPDF).
-    
-    Сохраняет активный лист расписания в PDF по путям исходной книги.
     """
-    wb = xw.Book.caller()
-    try:
-        ws_dest = wb.sheets[OUT_SHEET_NAME]
-        # Автоматическое определение пути сохранения рядом с исходным файлом Excel
-        pdf_path = wb.fullname.rsplit('.', 1)[0] + ".pdf"
-        
-        # Прямой вызов нативного Excel API для генерации PDF
-        ws_dest.api.ExportAsFixedFormat(0, pdf_path)
-        wb.app.api.MsgBox(f"Экспорт успешно завершен!\nФайл сохранен: {pdf_path}", 64, "PDF Экспорт")
-    except Exception as e:
-        wb.app.api.MsgBox(f"Ошибка экспорта в PDF: {str(e)}", 16, "Ошибка")
+    Вызывается по кнопке через ExportPDF.
+    Временно используется в качестве заглушки для последующего тестирования.
+    """
+    pass
